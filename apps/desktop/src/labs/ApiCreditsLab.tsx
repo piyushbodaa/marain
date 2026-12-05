@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calculator,
   CheckCircle2,
@@ -7,17 +7,21 @@ import {
   KeyRound,
   Loader2,
   Play,
+  RotateCcw,
   ShieldAlert,
   ShieldCheck,
   XCircle,
 } from 'lucide-react';
-import type { LabProps } from './types';
+import { getLabMetadataById } from '../data/curriculum';
+import type { ApiProvider, LabProps } from './types';
 import { buildProviderCallRequest, isByokReady, testProviderCall } from './bridge';
 import { LabHeader, MissionChecklist } from './LabShared';
 
 interface PricingModel {
   id: string;
   name: string;
+  provider: ApiProvider;
+  apiModelId: string;
   providerLabel: string;
   inputPerMillion: number;
   outputPerMillion: number;
@@ -29,6 +33,8 @@ const PRICING_MODELS: PricingModel[] = [
   {
     id: 'gemini-flash',
     name: 'Gemini 2.5 Flash',
+    provider: 'gemini',
+    apiModelId: 'gemini-2.5-flash',
     providerLabel: 'Google',
     inputPerMillion: 0.15,
     outputPerMillion: 0.6,
@@ -38,6 +44,8 @@ const PRICING_MODELS: PricingModel[] = [
   {
     id: 'gpt-4o-mini',
     name: 'GPT-4o mini',
+    provider: 'openai',
+    apiModelId: 'gpt-4o-mini',
     providerLabel: 'OpenAI',
     inputPerMillion: 0.15,
     outputPerMillion: 0.6,
@@ -47,6 +55,8 @@ const PRICING_MODELS: PricingModel[] = [
   {
     id: 'claude-sonnet',
     name: 'Claude Sonnet',
+    provider: 'anthropic',
+    apiModelId: 'claude-sonnet-4-20250514',
     providerLabel: 'Anthropic',
     inputPerMillion: 3.0,
     outputPerMillion: 15.0,
@@ -56,6 +66,8 @@ const PRICING_MODELS: PricingModel[] = [
   {
     id: 'claude-opus',
     name: 'Claude Opus',
+    provider: 'anthropic',
+    apiModelId: 'claude-opus-4-20250514',
     providerLabel: 'Anthropic',
     inputPerMillion: 15.0,
     outputPerMillion: 75.0,
@@ -65,6 +77,8 @@ const PRICING_MODELS: PricingModel[] = [
   {
     id: 'ollama-free',
     name: 'Local Ollama (Llama 3)',
+    provider: 'ollama',
+    apiModelId: 'llama3.2',
     providerLabel: 'Your PC',
     inputPerMillion: 0,
     outputPerMillion: 0,
@@ -130,11 +144,139 @@ interface InspectorOutput {
   error?: string;
 }
 
+const INSPECTOR_SYSTEM_PROMPT = 'Be friendly, concise, and beginner-friendly.';
+
 function formatUsd(amount: number): string {
   if (amount === 0) return '$0.00';
   if (amount < 0.0001) return `$${amount.toFixed(6)}`;
   if (amount < 0.01) return `$${amount.toFixed(4)}`;
   return `$${amount.toFixed(2)}`;
+}
+
+function estimateLiveCostUsd(
+  provider: ApiProvider,
+  model: string,
+  inputTokens: number,
+  outputTokens: number
+): number {
+  if (provider === 'ollama' || (inputTokens === 0 && outputTokens === 0)) {
+    return 0;
+  }
+
+  const m = model.toLowerCase();
+  let inRate: number;
+  let outRate: number;
+
+  if (m.includes('opus')) {
+    inRate = 15.0;
+    outRate = 75.0;
+  } else if (m.includes('sonnet')) {
+    inRate = 3.0;
+    outRate = 15.0;
+  } else if (m.includes('haiku')) {
+    inRate = 0.8;
+    outRate = 4.0;
+  } else if (m.includes('gpt-4o-mini') || m.includes('gpt-4.1-mini') || m.includes('gpt-4.1-nano')) {
+    inRate = 0.15;
+    outRate = 0.6;
+  } else if (m.includes('gpt-4o') || m.includes('gpt-4.1')) {
+    inRate = 2.5;
+    outRate = 10.0;
+  } else if (m.includes('gemini') && m.includes('flash')) {
+    inRate = 0.15;
+    outRate = 0.6;
+  } else if (m.includes('gemini') && m.includes('pro')) {
+    inRate = 1.25;
+    outRate = 5.0;
+  } else if (provider === 'anthropic') {
+    inRate = 3.0;
+    outRate = 15.0;
+  } else if (provider === 'openai') {
+    inRate = 2.5;
+    outRate = 10.0;
+  } else {
+    inRate = 0.3;
+    outRate = 1.2;
+  }
+
+  return (inputTokens / 1_000_000) * inRate + (outputTokens / 1_000_000) * outRate;
+}
+
+function buildInspectorHttpPayload(
+  provider: ApiProvider,
+  model: string,
+  prompt: string,
+  systemPrompt: string,
+  ollamaUrl: string | undefined,
+  simulated: boolean
+): {
+  endpoint: string;
+  headers: Record<string, string>;
+  requestBody: Record<string, unknown>;
+} {
+  if (provider === 'openai') {
+    return {
+      endpoint: 'POST https://api.openai.com/v1/chat/completions',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: simulated ? 'Bearer sk-demo-••••••••••4f9a' : 'Bearer sk-••••••••••••(masked)',
+      },
+      requestBody: {
+        model,
+        messages: [
+          { role: 'system', content: systemPrompt },
+          { role: 'user', content: prompt },
+        ],
+      },
+    };
+  }
+
+  if (provider === 'anthropic') {
+    return {
+      endpoint: 'POST https://api.anthropic.com/v1/messages',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': simulated ? 'sk-ant-demo-••••••4f9a' : 'sk-ant-••••••••••••(masked)',
+        'anthropic-version': '2023-06-01',
+      },
+      requestBody: {
+        model,
+        max_tokens: 2048,
+        system: systemPrompt,
+        messages: [{ role: 'user', content: prompt }],
+      },
+    };
+  }
+
+  if (provider === 'gemini') {
+    return {
+      endpoint: `POST https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+      headers: {
+        'Content-Type': 'application/json',
+        'x-goog-api-key': simulated ? 'AIzaSy-demo-••••••4f9a' : 'AIza••••••••••••(masked)',
+      },
+      requestBody: {
+        system_instruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      },
+    };
+  }
+
+  const base = (ollamaUrl || 'http://localhost:11434').replace(/\/$/, '');
+  return {
+    endpoint: `POST ${base}/api/chat`,
+    headers: {
+      'Content-Type': 'application/json',
+    },
+    requestBody: {
+      model,
+      stream: false,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: prompt },
+      ],
+    },
+  };
 }
 
 export const ApiCreditsLab: React.FC<LabProps> = ({
@@ -143,6 +285,9 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
   apiConfig,
   onOpenSettings,
 }) => {
+  const labMeta = getLabMetadataById('api-credits');
+  const xpReward = labMeta?.xpReward ?? 75;
+
   // Calculator state
   const [selectedModelId, setSelectedModelId] = useState<string>('gemini-flash');
   const [promptTokens, setPromptTokens] = useState<number>(600);
@@ -159,6 +304,20 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
   );
   const [inspectorLoading, setInspectorLoading] = useState<boolean>(false);
   const [inspectorResult, setInspectorResult] = useState<InspectorOutput | null>(null);
+
+  const mountedRef = useRef<boolean>(true);
+  const inspectorBusyRef = useRef<boolean>(false);
+  const simTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (simTimerRef.current !== null) {
+        window.clearTimeout(simTimerRef.current);
+      }
+    };
+  }, []);
 
   const selectedModel =
     PRICING_MODELS.find((m) => m.id === selectedModelId) || PRICING_MODELS[0];
@@ -181,95 +340,105 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
   ).length;
 
   const handleRunInspector = async (forceSimulated = false) => {
+    const trimmedPrompt = inspectorPrompt.trim();
+    if (!trimmedPrompt || inspectorBusyRef.current) return;
+
+    inspectorBusyRef.current = true;
     setInspectorLoading(true);
     const livePossible = !forceSimulated && isByokReady(apiConfig);
 
-    if (livePossible) {
-      const req = buildProviderCallRequest(
-        apiConfig,
-        inspectorPrompt,
-        'Be friendly, concise, and beginner-friendly.'
-      );
-      const endpointMap: Record<typeof apiConfig.provider, string> = {
-        openai: 'POST https://api.openai.com/v1/chat/completions',
-        anthropic: 'POST https://api.anthropic.com/v1/messages',
-        gemini: `POST https://generativelanguage.googleapis.com/v1beta/models/${req.model}:generateContent`,
-        ollama: `POST ${(apiConfig.ollamaUrl || 'http://localhost:11434').replace(/\/$/, '')}/api/generate`,
-      };
+    try {
+      if (livePossible) {
+        const req = buildProviderCallRequest(
+          apiConfig,
+          trimmedPrompt,
+          INSPECTOR_SYSTEM_PROMPT
+        );
+        const httpDisplay = buildInspectorHttpPayload(
+          apiConfig.provider,
+          req.model,
+          trimmedPrompt,
+          INSPECTOR_SYSTEM_PROMPT,
+          apiConfig.ollamaUrl,
+          false
+        );
 
-      const res = await testProviderCall(req);
-      const inTok = res.inputTokens ?? Math.max(12, Math.ceil(inspectorPrompt.length / 4));
-      const outTok = res.outputTokens ?? Math.max(18, Math.ceil((res.text || '').length / 4));
-      const approxCost =
-        apiConfig.provider === 'ollama'
-          ? 0
-          : (inTok / 1_000_000) * 0.5 + (outTok / 1_000_000) * 1.5;
+        const res = await testProviderCall(req);
+        if (!mountedRef.current) return;
+
+        // Never fabricate tokens or cost on failed HTTP calls (e.g. 401/429)
+        const inTok = res.ok
+          ? (res.inputTokens ?? Math.max(12, Math.ceil(trimmedPrompt.length / 4)))
+          : 0;
+        const outTok = res.ok
+          ? (res.outputTokens ?? Math.max(1, Math.ceil((res.text || '').length / 4)))
+          : 0;
+        const approxCost = res.ok
+          ? estimateLiveCostUsd(apiConfig.provider, req.model, inTok, outTok)
+          : 0;
+
+        setInspectorResult({
+          mode: 'live',
+          endpoint: httpDisplay.endpoint,
+          headers: httpDisplay.headers,
+          requestBody: httpDisplay.requestBody,
+          status: res.rawStatus ?? (res.ok ? 200 : 400),
+          latencyMs: res.latencyMs ?? 0,
+          inputTokens: inTok,
+          outputTokens: outTok,
+          estimatedCostUsd: approxCost,
+          responseText: res.ok ? res.text || '' : '',
+          error: res.ok ? undefined : res.error || 'Live API call failed.',
+        });
+        return;
+      }
+
+      // Realistic simulated API request/response matching the selected model's actual provider
+      await new Promise<void>((resolve) => {
+        simTimerRef.current = window.setTimeout(() => {
+          simTimerRef.current = null;
+          resolve();
+        }, 420);
+      });
+      if (!mountedRef.current) return;
+
+      const inTok = Math.max(14, Math.ceil(trimmedPrompt.length / 3.8) + 12);
+      const simulatedReply =
+        trimmedPrompt.toLowerCase().includes('coffee')
+          ? 'Roast bold. Sip happy. Start bright.'
+          : 'An API is like a restaurant waiter: you tell the waiter what you want from the menu, they carry your order to the kitchen (the AI model), and bring your finished dish back to your table. Your API key is simply your customer tab so the kitchen knows who is ordering!';
+      const outTok = Math.ceil(simulatedReply.length / 3.9);
+      const cost =
+        (inTok / 1_000_000) * selectedModel.inputPerMillion +
+        (outTok / 1_000_000) * selectedModel.outputPerMillion;
+
+      const httpDisplay = buildInspectorHttpPayload(
+        selectedModel.provider,
+        selectedModel.apiModelId,
+        trimmedPrompt,
+        INSPECTOR_SYSTEM_PROMPT,
+        'http://localhost:11434',
+        true
+      );
 
       setInspectorResult({
-        mode: 'live',
-        endpoint: endpointMap[apiConfig.provider],
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization:
-            apiConfig.provider === 'ollama'
-              ? '(none — local machine)'
-              : 'Bearer sk-••••••••••••(masked)',
-        },
-        requestBody: {
-          model: req.model,
-          messages: [{ role: 'user', content: inspectorPrompt }],
-          max_tokens: 256,
-        },
-        status: res.rawStatus ?? (res.ok ? 200 : 400),
-        latencyMs: res.latencyMs ?? 420,
+        mode: 'simulated',
+        endpoint: httpDisplay.endpoint,
+        headers: httpDisplay.headers,
+        requestBody: httpDisplay.requestBody,
+        status: 200,
+        latencyMs: 386,
         inputTokens: inTok,
         outputTokens: outTok,
-        estimatedCostUsd: approxCost,
-        responseText: res.text || '',
-        error: res.ok ? undefined : res.error || 'Live API call failed.',
+        estimatedCostUsd: cost,
+        responseText: simulatedReply,
       });
-      setInspectorLoading(false);
-      return;
+    } finally {
+      inspectorBusyRef.current = false;
+      if (mountedRef.current) {
+        setInspectorLoading(false);
+      }
     }
-
-    // Realistic simulated API request/response
-    await new Promise((resolve) => setTimeout(resolve, 420));
-    const inTok = Math.max(14, Math.ceil(inspectorPrompt.length / 3.8) + 12);
-    const simulatedReply =
-      inspectorPrompt.toLowerCase().includes('coffee')
-        ? 'Roast bold. Sip happy. Start bright.'
-        : 'An API is like a restaurant waiter: you tell the waiter what you want from the menu, they carry your order to the kitchen (the AI model), and bring your finished dish back to your table. Your API key is simply your customer tab so the kitchen knows who is ordering!';
-    const outTok = Math.ceil(simulatedReply.length / 3.9);
-    const cost =
-      (inTok / 1_000_000) * selectedModel.inputPerMillion +
-      (outTok / 1_000_000) * selectedModel.outputPerMillion;
-
-    setInspectorResult({
-      mode: 'simulated',
-      endpoint:
-        selectedModel.id === 'ollama-free'
-          ? 'POST http://localhost:11434/api/generate'
-          : 'POST https://api.anthropic.com/v1/messages',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization:
-          selectedModel.id === 'ollama-free'
-            ? '(none — runs locally)'
-            : 'Bearer sk-demo-••••••••••4f9a',
-      },
-      requestBody: {
-        model: selectedModel.id,
-        max_tokens: 256,
-        messages: [{ role: 'user', content: inspectorPrompt }],
-      },
-      status: 200,
-      latencyMs: 386,
-      inputTokens: inTok,
-      outputTokens: outTok,
-      estimatedCostUsd: cost,
-      responseText: simulatedReply,
-    });
-    setInspectorLoading(false);
   };
 
   const missionSteps = [
@@ -280,8 +449,8 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
     },
     {
       id: 'security-game',
-      label: `Judge all 4 scenarios in the API Key Safety Game (${answeredCount}/4)`,
-      done: answeredCount === SECURITY_SCENARIOS.length,
+      label: `Get all 4/4 correct in the API Key Safety Game (${correctSecurityCount}/${SECURITY_SCENARIOS.length})`,
+      done: correctSecurityCount === SECURITY_SCENARIOS.length,
     },
     {
       id: 'inspector',
@@ -290,13 +459,23 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
     },
   ];
 
+  const monthlyComparisonText =
+    calc.monthlyCost < 20 - 0.005
+      ? `Saves ${formatUsd(20 - calc.monthlyCost)}/mo vs $20 plan!`
+      : Math.abs(calc.monthlyCost - 20) <= 0.005
+        ? 'Equal to $20/mo — matches a flat chat subscription!'
+        : 'Higher than $20/mo — a flat subscription may save money!';
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <LabHeader
         badge="Lab 2 • Money & Safety"
-        title="AI Credits, Pricing & API Keys Lab"
-        subtitle="Understand why a $20 chat plan differs from pay-as-you-go API credits, calculate real token costs, and practice keeping keys safe."
-        xpReward={75}
+        title={labMeta?.title ?? 'API Keys & AI Credits Lab'}
+        subtitle={
+          labMeta?.subtitle ??
+          'Understand why a $20 chat plan differs from pay-as-you-go API credits, calculate real token costs, and practice keeping keys safe.'
+        }
+        xpReward={xpReward}
         isCompleted={completedLabs.includes('api-credits')}
         apiConfig={apiConfig}
         onOpenSettings={onOpenSettings}
@@ -306,7 +485,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
 
       <MissionChecklist
         labId="api-credits"
-        xpReward={75}
+        xpReward={xpReward}
         steps={missionSteps}
         completedLabs={completedLabs}
         onCompleteLab={onCompleteLab}
@@ -331,7 +510,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
           <ul className="mt-4 space-y-2 text-xs text-slate-700 dark:text-slate-300">
             <li>• Examples: ChatGPT Plus, Claude Pro, Gemini Advanced.</li>
             <li>• Flat $20/month whether you send 10 messages or 1,000.</li>
-            <li>• Works inside the provider&apos;s chat app & website (with usage limits every few hours).</li>
+            <li>• Works inside the provider&apos;s chat app &amp; website (with usage limits every few hours).</li>
             <li className="font-semibold text-blue-700 dark:text-blue-300">
               • Best for: Everyday chatting, writing, brainstorming, and trying Claude Code via Pro/Max plans.
             </li>
@@ -382,6 +561,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
               <button
                 key={m.id}
                 type="button"
+                aria-pressed={active}
                 onClick={() => {
                   setSelectedModelId(m.id);
                   setUsedCalculator(true);
@@ -408,6 +588,10 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
             );
           })}
         </div>
+
+        <p className="mt-2.5 text-[11px] text-slate-500 dark:text-slate-400">
+          * Illustrative rates per 1M input/output tokens for learning comparisons — check each provider&apos;s official pricing page for live rates.
+        </p>
 
         <div className="mt-5 grid gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-6">
@@ -529,9 +713,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
                 {formatUsd(calc.monthlyCost)}
               </div>
               <div className="mt-1 text-[11px] text-blue-700/80 dark:text-blue-300/80">
-                {calc.monthlyCost < 20
-                  ? `Saves ${formatUsd(20 - calc.monthlyCost)}/mo vs $20 plan!`
-                  : 'Higher than $20/mo — a flat subscription may save money!'}
+                {monthlyComparisonText}
               </div>
             </div>
           </div>
@@ -546,13 +728,30 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
               Spot-the-Leaked-API-Key Mini-Game
             </h2>
             <p className="text-sm text-slate-600 dark:text-slate-300">
-              Treat your API key like your debit card PIN. Decide whether each scenario is{' '}
-              <strong>Safe Practice</strong> or a <strong>Danger / Leak</strong>!
+              Treat your API key like your debit card PIN. Get all 4 scenarios right to complete this mission (you can re-answer any card!).
             </p>
           </div>
-          <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-bold text-slate-800 dark:bg-slate-800 dark:text-slate-200">
-            Score: {correctSecurityCount} / {SECURITY_SCENARIOS.length}
-          </span>
+          <div className="flex items-center gap-2">
+            <span
+              className={`rounded-full px-3 py-1 text-xs font-bold ${
+                correctSecurityCount === SECURITY_SCENARIOS.length
+                  ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200'
+                  : 'bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-200'
+              }`}
+            >
+              Score: {correctSecurityCount} / {SECURITY_SCENARIOS.length}
+            </span>
+            {answeredCount > 0 && (
+              <button
+                type="button"
+                onClick={() => setAnswers({})}
+                className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Reset Quiz
+              </button>
+            )}
+          </div>
         </div>
 
         <div className="mt-4 grid gap-4 md:grid-cols-2">
@@ -579,6 +778,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
                   <div className="flex gap-2">
                     <button
                       type="button"
+                      aria-pressed={picked === true}
                       onClick={() => setAnswers((prev) => ({ ...prev, [sc.id]: true }))}
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                         picked === true
@@ -591,6 +791,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
                     </button>
                     <button
                       type="button"
+                      aria-pressed={picked === false}
                       onClick={() => setAnswers((prev) => ({ ...prev, [sc.id]: false }))}
                       className={`inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${
                         picked === false
@@ -617,7 +818,9 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
                         ) : (
                           <XCircle className="h-4 w-4 shrink-0" />
                         )}
-                        {isCorrect ? 'Spot on!' : 'Not quite — here is why:'}
+                        {isCorrect
+                          ? 'Spot on!'
+                          : 'Not quite — review why and pick the safer answer above:'}
                       </div>
                       <p className="mt-1 leading-relaxed">{sc.explanation}</p>
                     </div>
@@ -654,6 +857,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
         <div className="mt-4 flex flex-col gap-3 sm:flex-row">
           <input
             type="text"
+            aria-label="Prompt to send in the API Call Inspector"
             value={inspectorPrompt}
             onChange={(e) => setInspectorPrompt(e.target.value)}
             className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-sm text-slate-900 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
@@ -677,8 +881,8 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
               <button
                 type="button"
                 onClick={() => handleRunInspector(true)}
-                disabled={inspectorLoading}
-                className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                disabled={inspectorLoading || !inspectorPrompt.trim()}
+                className="rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 Simulate Free
               </button>
@@ -718,7 +922,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
                 <div className="text-[11px] font-bold uppercase tracking-wide text-amber-400">
                   Outgoing HTTP Request
                 </div>
-                <div className="mt-1 font-mono text-xs text-emerald-300">
+                <div className="mt-1 break-all font-mono text-xs text-emerald-300">
                   {inspectorResult.endpoint}
                 </div>
                 <pre className="mt-2 overflow-x-auto font-mono text-[11px] leading-relaxed text-slate-300">
@@ -739,7 +943,7 @@ export const ApiCreditsLab: React.FC<LabProps> = ({
                     {inspectorResult.error}
                   </p>
                 ) : (
-                  <p className="mt-2 text-sm leading-relaxed text-slate-800 dark:text-slate-100">
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-slate-800 dark:text-slate-100">
                     {inspectorResult.responseText}
                   </p>
                 )}

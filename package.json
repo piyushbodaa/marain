@@ -1,13 +1,14 @@
 {
-  "name": "zero2ai-monorepo",
-  "version": "1.0.0",
+  "name": "marain-monorepo",
+  "version": "1.2.2",
   "private": true,
   "license": "MIT",
-  "description": "Zero2AI — Duolingo x Zerodha Varsity for AI (Shared Curriculum + Android Varsity App + Linux Desktop Studio)",
+  "description": "Marain — The Language of AI (Shared Curriculum + Offline Android App + Desktop Companion Studio + Public Website)",
   "scripts": {
     "build:curriculum": "npm --prefix packages/curriculum run build",
+    "typecheck:curriculum": "npm --prefix packages/curriculum run typecheck",
     "test:curriculum": "npm --prefix packages/curriculum test",
-    "sync:curriculum": "npm --prefix apps/desktop run sync-curriculum",
+    "sync:curriculum": "npm --prefix apps/desktop run sync-curriculum && bash apps/android/sync-curriculum.sh",
     "dev:desktop": "npm --prefix apps/desktop run dev",
     "dev:desktop:web": "npm --prefix apps/desktop run dev:web",
     "build:desktop": "npm --prefix apps/desktop run build",

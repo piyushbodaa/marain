@@ -17,17 +17,28 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
@@ -47,18 +58,25 @@ import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.marain.learn.data.PhraseMasteryOutcome
@@ -86,6 +104,16 @@ private enum class PhrasebookMode(val label: String) {
   FLASHCARDS("Flashcards"),
 }
 
+private val stringSetSaver: Saver<Set<String>, Any> = listSaver<Set<String>, String>(
+  save = { it.toList() },
+  restore = { it.toSet() },
+)
+
+private val stringListValueSaver: Saver<List<String>, Any> = listSaver<List<String>, String>(
+  save = { it },
+  restore = { it },
+)
+
 @Composable
 fun PhrasebookScreen(
   glossary: List<GlossaryTerm>,
@@ -94,10 +122,17 @@ fun PhrasebookScreen(
   modifier: Modifier = Modifier,
 ) {
   val marain = LocalMarainColors.current
+  val focusManager = LocalFocusManager.current
   var mode by rememberSaveable { mutableStateOf(PhrasebookMode.BROWSE) }
   var query by rememberSaveable { mutableStateOf("") }
   var selectedCategory by rememberSaveable { mutableStateOf("all") }
-  var expandedIds by remember { mutableStateOf(setOf<String>()) }
+  var expandedIds by rememberSaveable(stateSaver = stringSetSaver) {
+    mutableStateOf(emptySet())
+  }
+
+  val masteredCount = remember(glossary, masteredPhraseIds) {
+    glossary.count { it.id in masteredPhraseIds }
+  }
 
   val categoryFiltered = remember(glossary, selectedCategory) {
     glossary.filter { term ->
@@ -118,7 +153,11 @@ fun PhrasebookScreen(
       .sortedBy { it.term.lowercase() }
   }
 
-  Column(modifier = modifier.fillMaxSize()) {
+  Column(
+    modifier = modifier
+      .fillMaxSize()
+      .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
+  ) {
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -138,14 +177,14 @@ fun PhrasebookScreen(
           color = MaterialTheme.colorScheme.onBackground,
         )
         Text(
-          text = "${masteredPhraseIds.size} of ${glossary.size} mastered",
+          text = "$masteredCount of ${glossary.size} mastered",
           style = MaterialTheme.typography.labelMedium,
           color = marain.inkMuted,
           modifier = Modifier.padding(bottom = 5.dp),
         )
       }
 
-      // Minimalist Segmented Toggle (Warm track + crisp white thumb)
+      // Minimalist Segmented Toggle (Warm track + crisp white thumb, >= 48.dp touch target)
       Surface(
         shape = RoundedCornerShape(12.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
@@ -154,6 +193,7 @@ fun PhrasebookScreen(
         Row(
           modifier = Modifier
             .fillMaxWidth()
+            .selectableGroup()
             .padding(3.dp),
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -162,14 +202,19 @@ fun PhrasebookScreen(
             Surface(
               modifier = Modifier
                 .weight(1f)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .clickable { mode = tabMode },
+                .selectable(
+                  selected = selected,
+                  role = Role.Tab,
+                  onClick = { mode = tabMode },
+                ),
               shape = RoundedCornerShape(9.dp),
               color = if (selected) MaterialTheme.colorScheme.surface else Color.Transparent,
               border = if (selected) BorderStroke(1.dp, marain.cardBorder) else null,
             ) {
               Box(
-                modifier = Modifier.padding(vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
               ) {
                 Text(
@@ -177,6 +222,8 @@ fun PhrasebookScreen(
                   style = MaterialTheme.typography.labelLarge,
                   fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
                   color = if (selected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
               }
             }
@@ -184,10 +231,11 @@ fun PhrasebookScreen(
         }
       }
 
-      // Clean Horizontal Category Chips
+      // Clean Horizontal Category Chips (>= 48.dp touch target)
       Row(
         modifier = Modifier
           .fillMaxWidth()
+          .selectableGroup()
           .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(7.dp),
       ) {
@@ -195,18 +243,28 @@ fun PhrasebookScreen(
           val selected = selectedCategory == category
           Surface(
             modifier = Modifier
+              .heightIn(min = 48.dp)
               .clip(RoundedCornerShape(8.dp))
-              .clickable { selectedCategory = category },
+              .selectable(
+                selected = selected,
+                role = Role.Tab,
+                onClick = { selectedCategory = category },
+              ),
             shape = RoundedCornerShape(8.dp),
             color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surface,
             border = if (selected) null else BorderStroke(1.dp, marain.cardBorder),
           ) {
-            Text(
-              text = categoryDisplayLabel(category),
-              style = MaterialTheme.typography.labelMedium,
-              color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
-              modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-            )
+            Box(
+              modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = categoryDisplayLabel(category),
+                style = MaterialTheme.typography.labelMedium,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+              )
+            }
           }
         }
       }
@@ -214,7 +272,11 @@ fun PhrasebookScreen(
 
     when (mode) {
       PhrasebookMode.BROWSE -> {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(
+          modifier = Modifier
+            .fillMaxSize()
+            .imePadding(),
+        ) {
           Column(
             modifier = Modifier
               .fillMaxWidth()
@@ -227,6 +289,10 @@ fun PhrasebookScreen(
               onValueChange = { query = it },
               modifier = Modifier.fillMaxWidth(),
               singleLine = true,
+              keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+              keyboardActions = KeyboardActions(
+                onSearch = { focusManager.clearFocus() },
+              ),
               shape = RoundedCornerShape(12.dp),
               placeholder = {
                 Text(
@@ -238,7 +304,7 @@ fun PhrasebookScreen(
               leadingIcon = {
                 Icon(
                   imageVector = Icons.Rounded.Search,
-                  contentDescription = "Search",
+                  contentDescription = null,
                   tint = marain.inkMuted,
                   modifier = Modifier.size(20.dp),
                 )
@@ -291,6 +357,7 @@ fun PhrasebookScreen(
                   query = ""
                   selectedCategory = "all"
                 },
+                modifier = Modifier.heightIn(min = 48.dp),
                 shape = RoundedCornerShape(10.dp),
                 border = BorderStroke(1.dp, marain.cardBorder),
                 colors = ButtonDefaults.outlinedButtonColors(
@@ -345,15 +412,28 @@ private fun FlashcardsDeckView(
   onMarkMastered: (String) -> PhraseMasteryOutcome,
 ) {
   val marain = LocalMarainColors.current
-  val initialDeck = remember(categoryKey, terms) {
-    val unmastered = terms.filter { it.id !in masteredPhraseIds }
-    val mastered = terms.filter { it.id in masteredPhraseIds }
+  val termsById = remember(terms) { terms.associateBy { it.id } }
+  val initialDeckIds = remember(categoryKey, terms) {
+    val unmastered = terms.filter { it.id !in masteredPhraseIds }.map { it.id }
+    val mastered = terms.filter { it.id in masteredPhraseIds }.map { it.id }
     unmastered + mastered
   }
-  var deck by remember(categoryKey, terms) { mutableStateOf(initialDeck) }
-  var cardIndex by remember(categoryKey, terms) { mutableIntStateOf(0) }
-  var isFlipped by remember(categoryKey, terms) { mutableStateOf(false) }
-  var lastFeedback by remember(categoryKey) { mutableStateOf<String?>(null) }
+  var deckIds by rememberSaveable(categoryKey, stateSaver = stringListValueSaver) {
+    mutableStateOf(initialDeckIds)
+  }
+  var cardIndex by rememberSaveable(categoryKey) { mutableIntStateOf(0) }
+  var isFlipped by rememberSaveable(categoryKey) { mutableStateOf(false) }
+  var lastFeedback by rememberSaveable(categoryKey) { mutableStateOf<String?>(null) }
+
+  val deck = remember(deckIds, termsById, terms) {
+    val valid = deckIds.mapNotNull { termsById[it] }
+    if (valid.size == terms.size) {
+      valid
+    } else {
+      val seen = valid.mapTo(mutableSetOf()) { it.id }
+      valid + terms.filter { it.id !in seen }
+    }
+  }
 
   if (deck.isEmpty()) {
     Box(
@@ -374,13 +454,20 @@ private fun FlashcardsDeckView(
   val safeIndex = cardIndex.coerceIn(0, deck.lastIndex)
   val currentTerm = deck[safeIndex]
   val isAlreadyMastered = currentTerm.id in masteredPhraseIds
-  val masteredInCategory = terms.count { it.id in masteredPhraseIds }
+  val masteredInCategory = remember(terms, masteredPhraseIds) {
+    terms.count { it.id in masteredPhraseIds }
+  }
   val masteryFraction = if (terms.isNotEmpty()) masteredInCategory.toFloat() / terms.size.toFloat() else 0f
+  val flashcardScrollState = rememberScrollState()
+
+  LaunchedEffect(safeIndex) {
+    flashcardScrollState.scrollTo(0)
+  }
 
   Column(
     modifier = Modifier
       .fillMaxSize()
-      .verticalScroll(rememberScrollState())
+      .verticalScroll(flashcardScrollState)
       .padding(horizontal = 20.dp, vertical = 6.dp),
     verticalArrangement = Arrangement.spacedBy(14.dp),
   ) {
@@ -424,7 +511,7 @@ private fun FlashcardsDeckView(
         .clip(RoundedCornerShape(18.dp))
         .background(if (isFlipped) MaterialTheme.colorScheme.primary else marain.neutralLip)
         .padding(bottom = 4.dp)
-        .clickable { isFlipped = !isFlipped },
+        .clickable(role = Role.Button) { isFlipped = !isFlipped },
     ) {
       Surface(
         modifier = Modifier.fillMaxWidth(),
@@ -436,9 +523,10 @@ private fun FlashcardsDeckView(
         ),
       ) {
         AnimatedContent(
-          targetState = Pair(currentTerm.id, isFlipped),
+          targetState = Triple(currentTerm, isFlipped, isAlreadyMastered),
+          contentKey = { (term, flipped, _) -> term.id to flipped },
           label = "flashcardFlip",
-        ) { (_, flipped) ->
+        ) { (term, flipped, mastered) ->
           if (!flipped) {
             Column(
               modifier = Modifier
@@ -447,19 +535,19 @@ private fun FlashcardsDeckView(
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
-              val tag = if (isAlreadyMastered) {
-                "${categoryDisplayLabel(currentTerm.category).uppercase()} · MASTERED"
+              val tag = if (mastered) {
+                "${categoryDisplayLabel(term.category).uppercase()} · MASTERED"
               } else {
-                categoryDisplayLabel(currentTerm.category).uppercase()
+                categoryDisplayLabel(term.category).uppercase()
               }
               Text(
                 text = tag,
                 style = MaterialTheme.typography.labelSmall,
-                color = if (isAlreadyMastered) marain.streakAccent else MaterialTheme.colorScheme.primary,
+                color = if (mastered) marain.streakAccent else MaterialTheme.colorScheme.primary,
               )
 
               Text(
-                text = currentTerm.term,
+                text = term.term,
                 style = MaterialTheme.typography.displaySmall,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
@@ -486,11 +574,12 @@ private fun FlashcardsDeckView(
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Text(
-                  text = currentTerm.term,
+                  text = term.term,
                   style = MaterialTheme.typography.headlineSmall,
                   color = MaterialTheme.colorScheme.primary,
                   modifier = Modifier.weight(1f),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(
                   text = "Tap to flip",
                   style = MaterialTheme.typography.labelSmall,
@@ -499,7 +588,7 @@ private fun FlashcardsDeckView(
               }
 
               Text(
-                text = rememberMarkdown(currentTerm.shortDef),
+                text = rememberMarkdown(term.shortDef),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
               )
@@ -529,14 +618,14 @@ private fun FlashcardsDeckView(
                     color = marain.analogyAccent,
                   )
                   Text(
-                    text = rememberMarkdown(currentTerm.analogy),
+                    text = rememberMarkdown(term.analogy),
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                   )
                 }
               }
 
-              if (currentTerm.example.isNotBlank()) {
+              if (term.example.isNotBlank()) {
                 Row(
                   modifier = Modifier
                     .fillMaxWidth()
@@ -562,7 +651,7 @@ private fun FlashcardsDeckView(
                       color = marain.exampleAccent,
                     )
                     Text(
-                      text = rememberMarkdown(currentTerm.example),
+                      text = rememberMarkdown(term.example),
                       style = MaterialTheme.typography.bodyMedium,
                       color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -583,16 +672,23 @@ private fun FlashcardsDeckView(
     ) {
       OutlinedButton(
         onClick = {
-          val rest = deck.toMutableList().apply { removeAt(safeIndex) }
-          rest.add(currentTerm)
-          deck = rest
-          cardIndex = safeIndex.coerceAtMost(rest.lastIndex)
+          val reordered = deck.map { it.id }.toMutableList().apply {
+            removeAt(safeIndex)
+            add(currentTerm.id)
+          }
+          deckIds = reordered
+          cardIndex = if (reordered.size > 1 && safeIndex == reordered.lastIndex) {
+            0
+          } else {
+            safeIndex.coerceAtMost(reordered.lastIndex)
+          }
           isFlipped = false
           lastFeedback = "Queued \"${currentTerm.term}\" for another look."
         },
         modifier = Modifier
-          .weight(0.85f)
-          .height(52.dp),
+          .weight(0.9f)
+          .heightIn(min = 52.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
         shape = RoundedCornerShape(14.dp),
         border = BorderStroke(1.dp, marain.cardBorder),
         colors = ButtonDefaults.outlinedButtonColors(
@@ -605,7 +701,11 @@ private fun FlashcardsDeckView(
           modifier = Modifier.size(16.dp),
         )
         Spacer(modifier = Modifier.width(6.dp))
-        Text("Review Again", maxLines = 1)
+        Text(
+          text = "Review Again",
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
       }
 
       TactileButton(
@@ -633,6 +733,7 @@ private fun FlashcardsDeckView(
           style = MaterialTheme.typography.labelLarge,
           fontWeight = FontWeight.Bold,
           maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
         )
       }
     }
@@ -653,7 +754,7 @@ private fun EditorialPhraseCard(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(14.dp))
-      .clickable(onClick = onToggle),
+      .clickable(role = Role.Button, onClick = onToggle),
     shape = RoundedCornerShape(14.dp),
     color = MaterialTheme.colorScheme.surface,
     border = BorderStroke(

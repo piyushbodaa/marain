@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { CURRICULUM as SOURCE_CURRICULUM } from '../src/index.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -9,6 +10,14 @@ const curriculumPath = resolve(__dirname, '..', 'dist', 'curriculum.json');
 
 const raw = readFileSync(curriculumPath, 'utf8');
 const data = JSON.parse(raw);
+
+// 0. Freshness check: dist/curriculum.json must match compiled src/index.ts byte-for-byte
+const expectedRaw = `${JSON.stringify(SOURCE_CURRICULUM, null, 2)}\n`;
+assert.equal(
+  raw,
+  expectedRaw,
+  'dist/curriculum.json is stale and does not match packages/curriculum/src/index.ts — run `npm run build:curriculum` first'
+);
 
 const EXPECTED_MODULES = [
   { id: 'mod-1-what-is-ai', accentHex: '#10B981', recommendedLabId: null },
@@ -29,6 +38,15 @@ const EXPECTED_LAB_IDS = [
   'app-builder'
 ];
 
+const VALID_MODULE_ICONS = new Set([
+  'brain',
+  'layers',
+  'key',
+  'cpu',
+  'terminal',
+  'globe',
+  'smartphone'
+]);
 const VALID_CALLOUT_TYPES = new Set(['tip', 'myth', 'example', 'warning']);
 const VALID_QUIZ_TYPES = new Set(['multiple_choice', 'true_false', 'spot_mistake']);
 const VALID_GLOSSARY_CATEGORIES = new Set([
@@ -51,31 +69,96 @@ const BANNED_SAFETY_REGRESSIONS = [
   { label: 'Desktop lab dead-end in lesson prose', re: /(Head into the Token & Context Playground|API Keys & Credits Lab|Harness & Agent Simulator lab|Claude Code CLI Dojo|Website Builder Studio|App Builder & Debug Studio)/i }
 ];
 
+function assertBalancedMarkdown(text, label) {
+  // Strip balanced fenced code blocks first
+  const fenceMatches = text.match(/```/g);
+  if (fenceMatches) {
+    assert.equal(
+      fenceMatches.length % 2,
+      0,
+      `${label} has an unclosed fenced code block (\`\`\`)`
+    );
+  }
+  const withoutFences = text.replace(/```[a-zA-Z0-9_-]*[ \t]*\r?\n[\s\S]*?```/g, '');
+
+  // Check balanced inline backticks
+  const backticks = withoutFences.match(/`/g);
+  if (backticks) {
+    assert.equal(
+      backticks.length % 2,
+      0,
+      `${label} has an unmatched inline backtick (\`)`
+    );
+  }
+
+  // Strip inline code spans before checking ** and * delimiters
+  const prose = withoutFences.replace(/`[^`]*`/g, '');
+  const boldMarkers = prose.match(/\*\*/g);
+  if (boldMarkers) {
+    assert.equal(
+      boldMarkers.length % 2,
+      0,
+      `${label} has an unmatched bold marker (**)`
+    );
+  }
+
+  // Strip ** spans and check remaining single * italic delimiters (ignoring spaced multiplication like "2 * 3")
+  const withoutBold = prose.replace(/\*\*[\s\S]*?\*\*/g, '');
+  const italicTokens = [];
+  for (let i = 0; i < withoutBold.length; i++) {
+    if (withoutBold[i] !== '*') continue;
+    const prev = i > 0 ? withoutBold[i - 1] : ' ';
+    const next = i + 1 < withoutBold.length ? withoutBold[i + 1] : ' ';
+    const spacedArithmetic = /\s/.test(prev) && /\s/.test(next);
+    if (!spacedArithmetic) {
+      italicTokens.push(i);
+    }
+  }
+  assert.equal(
+    italicTokens.length % 2,
+    0,
+    `${label} has an unmatched italic marker (*)`
+  );
+}
+
 function assertNonEmptyString(value, label, minLen = 1) {
   assert.equal(typeof value, 'string', `${label} must be a string`);
   const trimmed = value.trim();
   assert.ok(trimmed.length >= minLen, `${label} must be at least ${minLen} chars (got ${trimmed.length})`);
   assert.ok(!PLACEHOLDER_PATTERN.test(trimmed), `${label} contains placeholder text`);
+  assertBalancedMarkdown(trimmed, label);
 }
 
-function validateQuizQuestion(q, label, seenQuizIds) {
+function validateQuizQuestion(q, label, seenQuizIds, seenQuestionStems) {
   assertNonEmptyString(q.id, `${label}.id`, 4);
   assert.ok(!seenQuizIds.has(q.id), `Duplicate quiz id: ${q.id}`);
   seenQuizIds.add(q.id);
 
   assert.ok(VALID_QUIZ_TYPES.has(q.type), `Invalid quiz type "${q.type}" in ${q.id}`);
   assertNonEmptyString(q.question, `quiz[${q.id}].question`, 15);
+  const normalizedStem = q.question.trim().toLowerCase();
+  assert.ok(!seenQuestionStems.has(normalizedStem), `Duplicate quiz question stem in ${q.id}`);
+  seenQuestionStems.add(normalizedStem);
+
   assert.ok(Array.isArray(q.options), `quiz[${q.id}].options must be an array`);
   if (q.type === 'true_false') {
-    assert.equal(q.options.length, 2, `true_false quiz ${q.id} must have exactly 2 options`);
+    assert.deepEqual(
+      q.options,
+      ['True', 'False'],
+      `true_false quiz ${q.id} must have exact options ['True', 'False']`
+    );
   } else {
     assert.ok(
       q.options.length >= 3 && q.options.length <= 5,
       `quiz ${q.id} must have 3-5 options (got ${q.options.length})`
     );
   }
+  const seenOptions = new Set();
   for (let oIdx = 0; oIdx < q.options.length; oIdx++) {
     assertNonEmptyString(q.options[oIdx], `quiz[${q.id}].options[${oIdx}]`, 2);
+    const normalizedOpt = q.options[oIdx].trim().toLowerCase();
+    assert.ok(!seenOptions.has(normalizedOpt), `quiz[${q.id}] has duplicate option "${q.options[oIdx]}"`);
+    seenOptions.add(normalizedOpt);
   }
   assert.ok(
     Number.isInteger(q.correctIndex) &&
@@ -87,7 +170,7 @@ function validateQuizQuestion(q, label, seenQuizIds) {
 }
 
 function computeLengthStats(questions) {
-  const fourOpt = questions.filter((q) => q.options.length === 4);
+  const multiOpt = questions.filter((q) => q.type !== 'true_false' && q.options.length >= 3);
   let longestOrTied = 0;
   let strictlyLongest = 0;
   let shortestOrTied = 0;
@@ -97,8 +180,10 @@ function computeLengthStats(questions) {
   let distractorCount = 0;
   const slots = [0, 0, 0, 0];
 
-  for (const q of fourOpt) {
-    slots[q.correctIndex]++;
+  for (const q of multiOpt) {
+    if (q.options.length === 4) {
+      slots[q.correctIndex]++;
+    }
     const lens = q.options.map((o) => o.trim().length);
     const maxLen = Math.max(...lens);
     const minLen = Math.min(...lens);
@@ -124,18 +209,19 @@ function computeLengthStats(questions) {
     }
   }
 
-  const avgCorrect = fourOpt.length ? totalCorrectChars / fourOpt.length : 0;
+  const avgCorrect = multiOpt.length ? totalCorrectChars / multiOpt.length : 0;
   const avgDistractor = distractorCount ? totalDistractorChars / distractorCount : 0;
 
   return {
-    count: fourOpt.length,
+    count: multiOpt.length,
     longestOrTied,
     strictlyLongest,
     shortestOrTied,
     strictlyShortest,
-    longestOrTiedRatio: fourOpt.length ? longestOrTied / fourOpt.length : 0,
-    strictlyLongestRatio: fourOpt.length ? strictlyLongest / fourOpt.length : 0,
-    strictlyShortestRatio: fourOpt.length ? strictlyShortest / fourOpt.length : 0,
+    longestOrTiedRatio: multiOpt.length ? longestOrTied / multiOpt.length : 0,
+    strictlyLongestRatio: multiOpt.length ? strictlyLongest / multiOpt.length : 0,
+    shortestOrTiedRatio: multiOpt.length ? shortestOrTied / multiOpt.length : 0,
+    strictlyShortestRatio: multiOpt.length ? strictlyShortest / multiOpt.length : 0,
     avgCorrect,
     avgDistractor,
     lengthRatio: avgDistractor ? avgCorrect / avgDistractor : 0,
@@ -155,6 +241,7 @@ assert.ok(Array.isArray(data.labs), 'labs must be an array');
 // 2. Glossary validation (>= 40 terms, unique IDs, all categories valid)
 assert.ok(data.glossary.length >= 40, `Expected >= 40 glossary terms, got ${data.glossary.length}`);
 const glossaryIds = new Set();
+const referencedGlossaryIds = new Set();
 const seenGlossaryCategories = new Set();
 for (const entry of data.glossary) {
   assertNonEmptyString(entry.id, 'glossary.id', 2);
@@ -180,11 +267,11 @@ assert.equal(
 // 3. Labs validation (exact 6 IDs, valid fields, desktopOnly metadata, module references)
 const moduleIdSet = new Set(data.modules.map((m) => m.id));
 assert.equal(data.labs.length, 6, `Expected exactly 6 labs, got ${data.labs.length}`);
-const labIds = new Set();
+const labById = new Map();
 for (const lab of data.labs) {
   assertNonEmptyString(lab.id, 'lab.id', 2);
-  assert.ok(!labIds.has(lab.id), `Duplicate lab id: ${lab.id}`);
-  labIds.add(lab.id);
+  assert.ok(!labById.has(lab.id), `Duplicate lab id: ${lab.id}`);
+  labById.set(lab.id, lab);
 
   assertNonEmptyString(lab.title, `lab[${lab.id}].title`, 5);
   assertNonEmptyString(lab.subtitle, `lab[${lab.id}].subtitle`, 10);
@@ -208,13 +295,14 @@ for (const lab of data.labs) {
   assert.equal(lab.desktopOnly, true, `lab[${lab.id}].desktopOnly must be true`);
 }
 for (const expectedLabId of EXPECTED_LAB_IDS) {
-  assert.ok(labIds.has(expectedLabId), `Missing required lab ID: ${expectedLabId}`);
+  assert.ok(labById.has(expectedLabId), `Missing required lab ID: ${expectedLabId}`);
 }
 
 // 4. Modules, Chapters, and Mastery Checks validation
 assert.equal(data.modules.length, 7, `Expected exactly 7 modules, got ${data.modules.length}`);
 const seenChapterIds = new Set();
 const seenQuizIds = new Set();
+const seenQuestionStems = new Set();
 const seenMasteryIds = new Set();
 const globalQuizTypes = new Set();
 const allChapterQuizQuestions = [];
@@ -237,11 +325,20 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
     `Module ${mod.id} recommendedLabId mismatch`
   );
   if (mod.recommendedLabId !== null) {
-    assert.ok(labIds.has(mod.recommendedLabId), `Module ${mod.id} recommendedLabId must resolve`);
+    const linkedLab = labById.get(mod.recommendedLabId);
+    assert.ok(linkedLab, `Module ${mod.id} recommendedLabId must resolve`);
+    assert.equal(
+      linkedLab.moduleId,
+      mod.id,
+      `Bidirectional lab link mismatch: lab[${linkedLab.id}].moduleId is "${linkedLab.moduleId}", expected "${mod.id}"`
+    );
   }
   assertNonEmptyString(mod.title, `module[${mod.id}].title`, 4);
   assertNonEmptyString(mod.subtitle, `module[${mod.id}].subtitle`, 15);
-  assertNonEmptyString(mod.icon, `module[${mod.id}].icon`, 2);
+  assert.ok(
+    VALID_MODULE_ICONS.has(mod.icon),
+    `module[${mod.id}].icon "${mod.icon}" is not in supported icon set`
+  );
   assert.ok(
     Number.isInteger(mod.estimatedMinutes) && mod.estimatedMinutes >= 5,
     `module[${mod.id}].estimatedMinutes must be >= 5`
@@ -261,6 +358,13 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
     mod.chapters.length,
     4,
     `Module ${mod.id} must have exactly 4 chapters, got ${mod.chapters.length}`
+  );
+
+  const sumChapterMinutes = mod.chapters.reduce((sum, ch) => sum + ch.readMinutes, 0);
+  assert.equal(
+    mod.estimatedMinutes,
+    sumChapterMinutes,
+    `Module ${mod.id} estimatedMinutes (${mod.estimatedMinutes}) must equal sum of chapter readMinutes (${sumChapterMinutes})`
   );
 
   for (let cIdx = 0; cIdx < mod.chapters.length; cIdx++) {
@@ -324,25 +428,35 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
       assertNonEmptyString(ch.keyTakeaways[kIdx], `chapter[${ch.id}].keyTakeaways[${kIdx}]`, 20);
     }
 
-    // Glossary links
+    // Glossary links (unique per chapter, all valid)
     assert.ok(
       Array.isArray(ch.glossaryTermIds) && ch.glossaryTermIds.length >= 2,
       `chapter[${ch.id}] must reference >= 2 glossaryTermIds`
     );
+    const seenInChapter = new Set();
     for (const termId of ch.glossaryTermIds) {
       assert.ok(
         glossaryIds.has(termId),
         `chapter[${ch.id}] references unknown glossaryTermId "${termId}"`
       );
+      assert.ok(
+        !seenInChapter.has(termId),
+        `chapter[${ch.id}] has duplicate glossaryTermId "${termId}"`
+      );
+      seenInChapter.add(termId);
+      referencedGlossaryIds.add(termId);
     }
 
     // Related lab link (nullable; Unit 1 must have zero desktop-lab pointers)
     if (mod.number === 1) {
       assert.equal(ch.relatedLabId, null, `Unit 1 chapter ${ch.id} must have relatedLabId: null`);
     } else if (ch.relatedLabId !== null) {
-      assert.ok(
-        labIds.has(ch.relatedLabId),
-        `chapter[${ch.id}] references unknown relatedLabId "${ch.relatedLabId}"`
+      const relatedLab = labById.get(ch.relatedLabId);
+      assert.ok(relatedLab, `chapter[${ch.id}] references unknown relatedLabId "${ch.relatedLabId}"`);
+      assert.equal(
+        relatedLab.moduleId,
+        mod.id,
+        `chapter[${ch.id}] relatedLabId "${ch.relatedLabId}" belongs to "${relatedLab.moduleId}", not "${mod.id}"`
       );
     }
 
@@ -371,7 +485,7 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
     for (let qIdx = 0; qIdx < ch.quiz.length; qIdx++) {
       const q = ch.quiz[qIdx];
       totalQuizQuestions++;
-      validateQuizQuestion(q, `chapter[${ch.id}].quiz[${qIdx}]`, seenQuizIds);
+      validateQuizQuestion(q, `chapter[${ch.id}].quiz[${qIdx}]`, seenQuizIds, seenQuestionStems);
       chapterQuizTypes.add(q.type);
       globalQuizTypes.add(q.type);
       allChapterQuizQuestions.push(q);
@@ -409,12 +523,31 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
   for (let qIdx = 0; qIdx < mc.questions.length; qIdx++) {
     const q = mc.questions[qIdx];
     totalMasteryQuestions++;
-    validateQuizQuestion(q, `module[${mod.id}].masteryCheck.questions[${qIdx}]`, seenQuizIds);
+    validateQuizQuestion(q, `module[${mod.id}].masteryCheck.questions[${qIdx}]`, seenQuizIds, seenQuestionStems);
     allMasteryQuestions.push(q);
+  }
+
+  // Safety regression check on module metadata & mastery check text
+  const moduleAndMasteryText = JSON.stringify({
+    title: mod.title,
+    subtitle: mod.subtitle,
+    masteryCheck: mc
+  });
+  for (const rule of BANNED_SAFETY_REGRESSIONS) {
+    assert.ok(
+      !rule.re.test(moduleAndMasteryText),
+      `module[${mod.id}] metadata/masteryCheck triggered banned pattern "${rule.label}"`
+    );
   }
 }
 
-// Check glossary against banned safety regressions as well
+// Check glossary completeness (every term referenced) & safety regressions
+for (const termId of glossaryIds) {
+  assert.ok(
+    referencedGlossaryIds.has(termId),
+    `Glossary term "${termId}" is never referenced by any chapter`
+  );
+}
 const glossaryText = JSON.stringify(data.glossary);
 for (const rule of BANNED_SAFETY_REGRESSIONS) {
   assert.ok(
@@ -436,21 +569,18 @@ const masteryStats = computeLengthStats(allMasteryQuestions);
 const combinedStats = computeLengthStats([...allChapterQuizQuestions, ...allMasteryQuestions]);
 
 for (const [label, stats] of [
-  ['chapter 4-option quizzes', chapterStats],
-  ['mastery check 4-option questions', masteryStats],
-  ['all 4-option questions combined', combinedStats]
+  ['chapter multi-option quizzes', chapterStats],
+  ['mastery check multi-option questions', masteryStats],
+  ['all multi-option questions combined', combinedStats]
 ]) {
+  assert.ok(stats.count > 0, `${label}: expected > 0 multi-option questions`);
   assert.ok(
     stats.longestOrTiedRatio <= 0.35,
     `${label}: longest-or-tied correct ratio ${(stats.longestOrTiedRatio * 100).toFixed(1)}% (${stats.longestOrTied}/${stats.count}) exceeds 35% ceiling`
   );
   assert.ok(
-    stats.strictlyLongestRatio <= 0.35,
-    `${label}: strictly-longest correct ratio ${(stats.strictlyLongestRatio * 100).toFixed(1)}% (${stats.strictlyLongest}/${stats.count}) exceeds 35% ceiling`
-  );
-  assert.ok(
-    stats.strictlyShortestRatio <= 0.35,
-    `${label}: strictly-shortest correct ratio ${(stats.strictlyShortestRatio * 100).toFixed(1)}% (${stats.strictlyShortest}/${stats.count}) exceeds 35% ceiling`
+    stats.shortestOrTiedRatio <= 0.35,
+    `${label}: shortest-or-tied correct ratio ${(stats.shortestOrTiedRatio * 100).toFixed(1)}% (${stats.shortestOrTied}/${stats.count}) exceeds 35% ceiling`
   );
   assert.ok(
     stats.lengthRatio >= 0.85 && stats.lengthRatio <= 1.15,
@@ -466,8 +596,8 @@ console.log(
   `PASS: Validated Marain curriculum (${data.modules.length} modules, ${totalChapters} chapters, ` +
     `${totalSections} sections, ${totalCallouts} callouts, ${totalQuizQuestions} chapter quiz questions + ` +
     `${totalMasteryQuestions} mastery check questions, ${data.glossary.length} glossary terms, ${data.labs.length} desktop labs, ` +
-    `0 legacy Zero2AI mentions).\n` +
-    `Length balance (4-opt): chapter=${chapterStats.strictlyLongest}/${chapterStats.count} (${(chapterStats.strictlyLongestRatio * 100).toFixed(1)}%, avg ratio ${chapterStats.lengthRatio.toFixed(2)}), ` +
+    `0 legacy Zero2AI mentions, fresh dist match, balanced markdown).\n` +
+    `Length balance (multi-opt): chapter=${chapterStats.strictlyLongest}/${chapterStats.count} (${(chapterStats.strictlyLongestRatio * 100).toFixed(1)}%, avg ratio ${chapterStats.lengthRatio.toFixed(2)}), ` +
     `mastery=${masteryStats.strictlyLongest}/${masteryStats.count} (${(masteryStats.strictlyLongestRatio * 100).toFixed(1)}%, avg ratio ${masteryStats.lengthRatio.toFixed(2)}), ` +
     `combined=${combinedStats.strictlyLongest}/${combinedStats.count} (${(combinedStats.strictlyLongestRatio * 100).toFixed(1)}%, slots [${combinedStats.slots.join('/')}]).`
 );

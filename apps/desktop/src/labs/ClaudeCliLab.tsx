@@ -13,8 +13,9 @@ import {
   Terminal,
   Wrench,
 } from 'lucide-react';
+import { getLabMetadataById } from '../data/curriculum';
 import type { EnvironmentInfo, LabProps } from './types';
-import { getEnvironmentInfo, runSafeCommand } from './bridge';
+import { getEnvironmentInfo, resetSimulatedSandbox, runSafeCommand } from './bridge';
 import { LabHeader, MissionChecklist } from './LabShared';
 
 interface TerminalLine {
@@ -29,6 +30,9 @@ interface DojoStepDef {
   plainEnglish: string;
   hintCommands: string[];
 }
+
+const DOJO_ROOT = '~/Marain-Projects';
+const DOJO_PROJECT_DIR = '~/Marain-Projects/my-site';
 
 const DOJO_STEPS: DojoStepDef[] = [
   {
@@ -87,7 +91,7 @@ const UPDATED_HTML = `<!DOCTYPE html>
 <html>
   <body>
     <section class="hero">
-      <h1>Welcome to Zero2AI</h1>
+      <h1>Welcome to Marain</h1>
       <p>Built with my very first CLI coding agent!</p>
       <a href="#start" class="btn">Get Started</a>
     </section>
@@ -101,14 +105,17 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
   apiConfig,
   onOpenSettings,
 }) => {
+  const labMeta = getLabMetadataById('claude-cli');
+  const xpReward = labMeta?.xpReward ?? 90;
+
   const [activeTab, setActiveTab] = useState<'dojo' | 'sandbox'>('dojo');
 
   // --- GUIDED DOJO STATE ---
-  const [cwd, setCwd] = useState<string>('~/Zero2AI-Projects');
+  const [cwd, setCwd] = useState<string>(DOJO_ROOT);
   const [inClaude, setInClaude] = useState<boolean>(false);
   const [pendingDiff, setPendingDiff] = useState<boolean>(false);
   const [indexModified, setIndexModified] = useState<boolean>(false);
-  const [contextPct, setContextPct] = useState<number>(68);
+  const [contextPct, setContextPct] = useState<number>(0);
   const [inputValue, setInputValue] = useState<string>('');
   const [history, setHistory] = useState<string[]>([]);
   const [historyIdx, setHistoryIdx] = useState<number>(-1);
@@ -135,34 +142,56 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
   const [didGitStatus, setDidGitStatus] = useState<boolean>(false);
   const [didUndoOrDiff, setDidUndoOrDiff] = useState<boolean>(false);
 
-  const lineIdRef = useRef<number>(10);
+  const nextIdRef = useRef<number>(10);
   const terminalContainerRef = useRef<HTMLDivElement | null>(null);
+  const sandboxContainerRef = useRef<HTMLDivElement | null>(null);
+  const mountedRef = useRef<boolean>(true);
+  const sandboxBusyRef = useRef<boolean>(false);
+
+  const nextId = () => {
+    const id = nextIdRef.current;
+    nextIdRef.current += 1;
+    return id;
+  };
 
   // --- REAL LINUX SANDBOX STATE ---
   const [envInfo, setEnvInfo] = useState<EnvironmentInfo | null>(null);
-  const [sandboxCwd, setSandboxCwd] = useState<string>('~/Zero2AI-Projects');
+  const [sandboxCwd, setSandboxCwd] = useState<string>(DOJO_ROOT);
   const [sandboxInput, setSandboxInput] = useState<string>('');
   const [sandboxBusy, setSandboxBusy] = useState<boolean>(false);
   const [sandboxLog, setSandboxLog] = useState<TerminalLine[]>([
     {
       id: 1,
       kind: 'system',
-      text: 'Real Linux Safe Sandbox ready. Runs safe whitelisted commands inside ~/Zero2AI-Projects.',
+      text: `Real Linux Safe Sandbox ready. Runs safe whitelisted commands inside ${DOJO_ROOT}.`,
     },
   ]);
 
   useEffect(() => {
+    mountedRef.current = true;
     let active = true;
     getEnvironmentInfo().then((info) => {
-      if (active) {
+      if (active && mountedRef.current) {
         setEnvInfo(info);
         if (info.defaultWorkspace) {
           setSandboxCwd(info.defaultWorkspace);
+          setSandboxLog((prev) =>
+            prev.length === 1 && prev[0].id === 1
+              ? [
+                  {
+                    id: 1,
+                    kind: 'system',
+                    text: `Real Linux Safe Sandbox ready. Runs safe whitelisted commands inside ${info.defaultWorkspace}.`,
+                  },
+                ]
+              : prev
+          );
         }
       }
     });
     return () => {
       active = false;
+      mountedRef.current = false;
     };
   }, []);
 
@@ -172,13 +201,16 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     }
   }, [lines]);
 
+  useEffect(() => {
+    if (sandboxContainerRef.current) {
+      sandboxContainerRef.current.scrollTop = sandboxContainerRef.current.scrollHeight;
+    }
+  }, [sandboxLog]);
+
   const appendLines = (newEntries: Array<Omit<TerminalLine, 'id'>>) => {
     setLines((prev) => [
       ...prev,
-      ...newEntries.map((entry) => {
-        lineIdRef.current += 1;
-        return { ...entry, id: lineIdRef.current };
-      }),
+      ...newEntries.map((entry) => ({ ...entry, id: nextId() })),
     ]);
   };
 
@@ -260,7 +292,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
       return;
     }
 
-    const promptPrefix = inClaude ? 'claude> ' : `learner@zero2ai:${cwd}$ `;
+    const promptPrefix = inClaude ? 'claude> ' : `learner@marain:${cwd}$ `;
     appendLines([{ kind: 'input', text: `${promptPrefix}${cmd}` }]);
 
     const lower = cmd.toLowerCase();
@@ -294,7 +326,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     if (lower === 'ls' || lower === 'ls -la') {
       setDidLs(true);
       const listing =
-        cwd === '~/Zero2AI-Projects'
+        cwd === DOJO_ROOT
           ? 'my-site/   notes.txt'
           : 'CLAUDE.md   index.html   styles.css';
       appendLines([{ kind: 'output', text: listing }]);
@@ -302,25 +334,35 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     }
 
     if (lower === 'cd my-site' || lower === 'cd my-site/') {
-      setCwd('~/Zero2AI-Projects/my-site');
+      setCwd(DOJO_PROJECT_DIR);
       setDidCd(true);
       appendLines([
         {
           kind: 'success',
-          text: 'Moved into ~/Zero2AI-Projects/my-site! Next: type "claude" to launch Claude Code here.',
+          text: `Moved into ${DOJO_PROJECT_DIR}! Next: type "claude" to launch Claude Code here.`,
         },
       ]);
       return;
     }
 
     if (lower === 'cd ..' || lower === 'cd ~') {
-      setCwd('~/Zero2AI-Projects');
+      setCwd(DOJO_ROOT);
       setInClaude(false);
-      appendLines([{ kind: 'output', text: 'Moved back to ~/Zero2AI-Projects.' }]);
+      setContextPct(0);
+      appendLines([{ kind: 'output', text: `Moved back to ${DOJO_ROOT}.` }]);
       return;
     }
 
     if (lower === 'cat index.html') {
+      if (cwd !== DOJO_PROJECT_DIR) {
+        appendLines([
+          {
+            kind: 'error',
+            text: 'cat: index.html: No such file or directory (try "cd my-site" first!)',
+          },
+        ]);
+        return;
+      }
       appendLines([
         {
           kind: 'output',
@@ -331,16 +373,17 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     }
 
     if (lower === 'claude') {
-      if (cwd !== '~/Zero2AI-Projects/my-site') {
-        setCwd('~/Zero2AI-Projects/my-site');
+      if (cwd !== DOJO_PROJECT_DIR) {
+        setCwd(DOJO_PROJECT_DIR);
         setDidCd(true);
       }
       setInClaude(true);
       setDidStartClaude(true);
+      setContextPct((prev) => Math.max(prev, 32));
       appendLines([
         { kind: 'success', text: '╭──────────────────────────────────────────────────╮' },
         { kind: 'success', text: '│  Claude Code CLI (Safe Practice Dojo)            │' },
-        { kind: 'success', text: '│  Folder: ~/Zero2AI-Projects/my-site              │' },
+        { kind: 'success', text: `│  Folder: ${DOJO_PROJECT_DIR}               │` },
         { kind: 'success', text: '│  Loaded: CLAUDE.md • Tip: try /compact or exit   │' },
         { kind: 'success', text: '╰──────────────────────────────────────────────────╯' },
         {
@@ -353,19 +396,39 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
 
     if (lower === 'exit' || lower === '/exit') {
       setInClaude(false);
+      setContextPct(0);
       appendLines([{ kind: 'output', text: 'Exited Claude Code back to bash shell.' }]);
       return;
     }
 
     if (lower === '/compact') {
+      if (!inClaude && contextPct === 0) {
+        appendLines([
+          {
+            kind: 'error',
+            text: 'You are in bash (Desk Memory: 0%). Start Claude Code with "claude" first, then run "/compact"!',
+          },
+        ]);
+        return;
+      }
+      const prevPct = contextPct;
       setDidCompact(true);
-      setContextPct(18);
-      appendLines([
-        {
-          kind: 'success',
-          text: '✨ Compacted conversation summary! Working desk dropped from 68% -> 18% tokens.',
-        },
-      ]);
+      if (prevPct > 18) {
+        setContextPct(18);
+        appendLines([
+          {
+            kind: 'success',
+            text: `✨ Compacted conversation summary! Working desk dropped from ${prevPct}% -> 18% tokens.`,
+          },
+        ]);
+      } else {
+        appendLines([
+          {
+            kind: 'success',
+            text: `✨ Conversation summary is already compact at ${prevPct}% tokens!`,
+          },
+        ]);
+      }
       return;
     }
 
@@ -383,13 +446,13 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     }
 
     if (lower === 'git diff') {
-      setDidUndoOrDiff(true);
       if (indexModified) {
+        setDidUndoOrDiff(true);
         appendLines([
           { kind: 'output', text: 'diff --git a/index.html b/index.html' },
           { kind: 'diff_del', text: '-    <h1>My First Site</h1>' },
           { kind: 'diff_add', text: '+    <section class="hero">' },
-          { kind: 'diff_add', text: '+      <h1>Welcome to Zero2AI</h1>' },
+          { kind: 'diff_add', text: '+      <h1>Welcome to Marain</h1>' },
           { kind: 'diff_add', text: '+      <p>Built with my very first CLI coding agent!</p>' },
           { kind: 'diff_add', text: '+      <a href="#start" class="btn">Get Started</a>' },
           { kind: 'diff_add', text: '+    </section>' },
@@ -398,7 +461,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
         appendLines([
           {
             kind: 'output',
-            text: '(No uncommitted changes right now — working tree matches last Git save point!)',
+            text: '(No uncommitted changes yet! Complete Mission 4 to edit index.html first, then run "git diff" to inspect the diff.)',
           },
         ]);
       }
@@ -406,6 +469,15 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     }
 
     if (lower.startsWith('git checkout --') || lower === 'git restore index.html') {
+      if (!indexModified) {
+        appendLines([
+          {
+            kind: 'output',
+            text: 'index.html is already clean (no edits to undo yet — finish Mission 4 first so you can practice rewinding a real change!).',
+          },
+        ]);
+        return;
+      }
       setDidUndoOrDiff(true);
       setIndexModified(false);
       appendLines([
@@ -417,16 +489,30 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
       return;
     }
 
-    // Natural language request to Claude inside (or even outside) claude session
+    // Natural language request to Claude inside (or automatically launching) claude session
     if (
       lower.includes('hero') ||
       lower.includes('banner') ||
       lower.includes('index.html') ||
       (inClaude && !lower.startsWith('git') && !lower.startsWith('/'))
     ) {
+      if (cwd !== DOJO_PROJECT_DIR) {
+        setCwd(DOJO_PROJECT_DIR);
+        setDidCd(true);
+      }
       if (!inClaude) {
         setInClaude(true);
         setDidStartClaude(true);
+        setContextPct((prev) => Math.max(prev, 32));
+      }
+      if (indexModified) {
+        appendLines([
+          {
+            kind: 'output',
+            text: 'index.html already has the hero banner! Try Mission 5 ("/compact" & "git status") or Mission 6 ("git diff" / "git checkout -- index.html") to inspect or rewind your edit.',
+          },
+        ]);
+        return;
       }
       setPendingDiff(true);
       appendLines([
@@ -434,7 +520,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
         { kind: 'output', text: 'Proposed edit to index.html:' },
         { kind: 'diff_del', text: '-    <h1>My First Site</h1>' },
         { kind: 'diff_add', text: '+    <section class="hero">' },
-        { kind: 'diff_add', text: '+      <h1>Welcome to Zero2AI</h1>' },
+        { kind: 'diff_add', text: '+      <h1>Welcome to Marain</h1>' },
         { kind: 'diff_add', text: '+      <p>Built with my very first CLI coding agent!</p>' },
         { kind: 'diff_add', text: '+      <a href="#start" class="btn">Get Started</a>' },
         { kind: 'diff_add', text: '+    </section>' },
@@ -455,14 +541,16 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
   };
 
   const resetDojo = () => {
-    setCwd('~/Zero2AI-Projects');
+    setCwd(DOJO_ROOT);
     setInClaude(false);
     setPendingDiff(false);
     setIndexModified(false);
-    setContextPct(68);
+    setContextPct(0);
+    setInputValue('');
+    setHistoryIdx(-1);
     setLines([
       {
-        id: Date.now(),
+        id: nextId(),
         kind: 'system',
         text: 'Dojo reset! Start fresh with "pwd" and "ls" below.',
       },
@@ -472,33 +560,60 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
   // Real Sandbox Execution
   const handleRunSandbox = async (cmdToRun: string) => {
     const trimmed = cmdToRun.trim();
-    if (!trimmed) return;
+    if (!trimmed || sandboxBusy || sandboxBusyRef.current) return;
+
+    sandboxBusyRef.current = true;
     setSandboxInput('');
     setSandboxBusy(true);
+    const activeCwd = sandboxCwd;
+
     setSandboxLog((prev) => [
       ...prev,
-      { id: Date.now(), kind: 'input', text: `${sandboxCwd}$ ${trimmed}` },
+      { id: nextId(), kind: 'input', text: `${activeCwd}$ ${trimmed}` },
     ]);
 
-    const res = await runSafeCommand(trimmed, sandboxCwd);
-    setSandboxBusy(false);
-    if (res.cwd) setSandboxCwd(res.cwd);
+    try {
+      const res = await runSafeCommand(trimmed, activeCwd);
+      if (!mountedRef.current) return;
 
-    const entries: TerminalLine[] = [];
-    if (res.stdout) {
-      entries.push({ id: Date.now() + 1, kind: 'output', text: res.stdout });
+      if (res.cwd) setSandboxCwd(res.cwd);
+
+      const entries: TerminalLine[] = [];
+      if (res.stdout) {
+        entries.push({ id: nextId(), kind: 'output', text: res.stdout });
+      }
+      if (res.stderr) {
+        entries.push({ id: nextId(), kind: 'error', text: res.stderr });
+      }
+      if (!res.stdout && !res.stderr) {
+        entries.push({
+          id: nextId(),
+          kind: 'system',
+          text: `(Completed with exit code ${res.exitCode})`,
+        });
+      }
+      setSandboxLog((prev) => [...prev, ...entries]);
+    } finally {
+      sandboxBusyRef.current = false;
+      if (mountedRef.current) {
+        setSandboxBusy(false);
+      }
     }
-    if (res.stderr) {
-      entries.push({ id: Date.now() + 2, kind: 'error', text: res.stderr });
-    }
-    if (!res.stdout && !res.stderr) {
-      entries.push({
-        id: Date.now() + 3,
+  };
+
+  const handleResetSandbox = () => {
+    if (sandboxBusy || sandboxBusyRef.current) return;
+    resetSimulatedSandbox();
+    const defaultWs = envInfo?.defaultWorkspace || DOJO_ROOT;
+    setSandboxCwd(defaultWs);
+    setSandboxInput('');
+    setSandboxLog([
+      {
+        id: nextId(),
         kind: 'system',
-        text: `(Completed with exit code ${res.exitCode})`,
-      });
-    }
-    setSandboxLog((prev) => [...prev, ...entries]);
+        text: `Sandbox session cleared. Working directory reset to ${defaultWs}.`,
+      },
+    ]);
   };
 
   const missionSteps = [
@@ -510,13 +625,18 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     { id: 's6', label: '6. Inspect or undo safely ("git diff" / "git checkout -- index.html")', done: step6Done },
   ];
 
+  const workspaceLabel = envInfo?.defaultWorkspace || DOJO_ROOT;
+
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <LabHeader
         badge="Lab 4 • CLI & Terminal"
-        title="Claude Code CLI & Friendly Terminal Dojo"
-        subtitle="Never touched a command line before? Practice real terminal & Claude Code workflows safely with zero risk of breaking anything."
-        xpReward={90}
+        title={labMeta?.title ?? 'Claude Code CLI Dojo'}
+        subtitle={
+          labMeta?.subtitle ??
+          'Never touched a command line before? Practice real terminal & Claude Code workflows safely with zero risk of breaking anything.'
+        }
+        xpReward={xpReward}
         isCompleted={completedLabs.includes('claude-cli')}
         apiConfig={apiConfig}
         onOpenSettings={onOpenSettings}
@@ -526,7 +646,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
 
       <MissionChecklist
         labId="claude-cli"
-        xpReward={90}
+        xpReward={xpReward}
         steps={missionSteps}
         completedLabs={completedLabs}
         onCompleteLab={onCompleteLab}
@@ -537,6 +657,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
       <div className="flex flex-wrap gap-2">
         <button
           type="button"
+          aria-pressed={activeTab === 'dojo'}
           onClick={() => setActiveTab('dojo')}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition ${
             activeTab === 'dojo'
@@ -549,6 +670,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
         </button>
         <button
           type="button"
+          aria-pressed={activeTab === 'sandbox'}
           onClick={() => setActiveTab('sandbox')}
           className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition ${
             activeTab === 'sandbox'
@@ -670,6 +792,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
                 </span>
                 <input
                   type="text"
+                  aria-label="Dojo terminal command input"
                   value={inputValue}
                   onChange={(e) => setInputValue(e.target.value)}
                   onKeyDown={(e) => {
@@ -776,21 +899,21 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
               <div className="mt-3 space-y-1.5 font-mono text-xs">
                 <div
                   className={`rounded-lg px-2.5 py-1.5 ${
-                    cwd === '~/Zero2AI-Projects'
+                    cwd === DOJO_ROOT
                       ? 'bg-teal-50 font-bold text-teal-900 dark:bg-teal-950/60 dark:text-teal-200'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  📁 ~/Zero2AI-Projects {cwd === '~/Zero2AI-Projects' ? '← You are here' : ''}
+                  📁 {DOJO_ROOT} {cwd === DOJO_ROOT ? '← You are here' : ''}
                 </div>
                 <div
                   className={`ml-4 rounded-lg px-2.5 py-1.5 ${
-                    cwd === '~/Zero2AI-Projects/my-site'
+                    cwd === DOJO_PROJECT_DIR
                       ? 'bg-teal-50 font-bold text-teal-900 dark:bg-teal-950/60 dark:text-teal-200'
                       : 'text-slate-600 dark:text-slate-400'
                   }`}
                 >
-                  📁 my-site/ {cwd === '~/Zero2AI-Projects/my-site' ? '← You are here' : ''}
+                  📁 my-site/ {cwd === DOJO_PROJECT_DIR ? '← You are here' : ''}
                 </div>
                 <div className="ml-8 flex items-center justify-between rounded-lg bg-slate-50 px-2.5 py-1 text-slate-700 dark:bg-slate-800/60 dark:text-slate-300">
                   <span>📄 index.html</span>
@@ -836,7 +959,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
                   Your Computer&apos;s AI Builder Readiness Check
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
-                  Workspace: <code className="font-mono">{envInfo?.defaultWorkspace || '~/Zero2AI-Projects'}</code> • Platform:{' '}
+                  Workspace: <code className="font-mono">{workspaceLabel}</code> • Platform:{' '}
                   <code className="font-mono">{envInfo?.platform || 'detecting...'}</code>
                 </p>
               </div>
@@ -883,14 +1006,28 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 shadow-lg">
-            <div className="flex items-center justify-between border-b border-slate-800 bg-slate-900 px-4 py-2.5 text-xs text-slate-300">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 bg-slate-900 px-4 py-2.5 text-xs text-slate-300">
               <span className="font-mono">Safe Sandbox — {sandboxCwd}</span>
-              <span className="text-[11px] text-amber-300">
-                Destructive commands (sudo, rm -rf) are blocked automatically
-              </span>
+              <div className="flex items-center gap-3">
+                <span className="text-[11px] text-amber-300">
+                  Destructive commands (rm, sudo, shell pipes) are blocked automatically
+                </span>
+                <button
+                  type="button"
+                  disabled={sandboxBusy}
+                  onClick={handleResetSandbox}
+                  className="inline-flex items-center gap-1 rounded-md border border-slate-700 bg-slate-800 px-2 py-0.5 text-[11px] font-semibold text-slate-200 hover:bg-slate-700 disabled:opacity-50"
+                >
+                  <RotateCcw className="h-3 w-3" />
+                  Clear
+                </button>
+              </div>
             </div>
 
-            <div className="h-64 overflow-y-auto p-4 font-mono text-xs leading-relaxed">
+            <div
+              ref={sandboxContainerRef}
+              className="h-64 overflow-y-auto p-4 font-mono text-xs leading-relaxed"
+            >
               {sandboxLog.map((entry) => (
                 <pre
                   key={entry.id}
@@ -919,10 +1056,12 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
               <span className="font-mono text-xs font-bold text-teal-400">$</span>
               <input
                 type="text"
+                aria-label="Linux sandbox command input"
                 value={sandboxInput}
                 onChange={(e) => setSandboxInput(e.target.value)}
+                disabled={sandboxBusy}
                 placeholder="Try: pwd, ls -la, node -v, git --version..."
-                className="w-full bg-transparent font-mono text-xs text-white outline-none placeholder:text-slate-500"
+                className="w-full bg-transparent font-mono text-xs text-white outline-none placeholder:text-slate-500 disabled:opacity-60"
               />
               <button
                 type="submit"
@@ -941,8 +1080,9 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
                 <button
                   key={cmd}
                   type="button"
+                  disabled={sandboxBusy}
                   onClick={() => handleRunSandbox(cmd)}
-                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-slate-700 hover:border-teal-400 hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                  className="rounded-xl border border-slate-200 bg-white px-3 py-1.5 font-mono text-xs font-semibold text-slate-700 hover:border-teal-400 hover:bg-teal-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 >
                   {cmd}
                 </button>

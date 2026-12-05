@@ -3,15 +3,18 @@ package app.marain.learn.ui.components
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,6 +36,9 @@ sealed interface MarkdownBlock {
 
 object InlineMarkdown {
 
+  private val FENCE_REGEX = Regex("""```([^\s\r\n]*)[ \t]*\r?\n([\s\S]*?)```""")
+  private val PARAGRAPH_SPLIT_REGEX = Regex("""\r?\n[ \t]*\r?\n""")
+
   fun parse(
     text: String,
     codeBackground: Color = Color(0x1F0F766E),
@@ -52,20 +58,19 @@ object InlineMarkdown {
 
   fun splitBlocks(text: String): List<MarkdownBlock> {
     if (!text.contains("```")) {
-      return text.split("\n\n")
+      return text.split(PARAGRAPH_SPLIT_REGEX)
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .map { MarkdownBlock.Paragraph(it) }
     }
 
     val blocks = mutableListOf<MarkdownBlock>()
-    val fenceRegex = Regex("```([a-zA-Z0-9_-]*)\\s*\\n([\\s\\S]*?)```")
     var cursor = 0
 
-    for (match in fenceRegex.findAll(text)) {
+    for (match in FENCE_REGEX.findAll(text)) {
       if (match.range.first > cursor) {
         val before = text.substring(cursor, match.range.first)
-        before.split("\n\n")
+        before.split(PARAGRAPH_SPLIT_REGEX)
           .map { it.trim() }
           .filter { it.isNotEmpty() }
           .forEach { blocks.add(MarkdownBlock.Paragraph(it)) }
@@ -78,7 +83,7 @@ object InlineMarkdown {
 
     if (cursor < text.length) {
       val tail = text.substring(cursor)
-      tail.split("\n\n")
+      tail.split(PARAGRAPH_SPLIT_REGEX)
         .map { it.trim() }
         .filter { it.isNotEmpty() }
         .forEach { blocks.add(MarkdownBlock.Paragraph(it)) }
@@ -109,7 +114,24 @@ object InlineMarkdown {
         }
       }
 
-      // 2. Bold: **...** (supports nested `code` or *italic*)
+      // 2. Bold + Italic: ***...***
+      if (i + 2 < n && input[i] == '*' && input[i + 1] == '*' && input[i + 2] == '*') {
+        val close = findClosingTripleStar(input, i + 3)
+        if (close > i + 3) {
+          val inner = input.substring(i + 3, close)
+          val start = builder.length
+          appendInline(inner, builder, codeStyle)
+          builder.addStyle(
+            SpanStyle(fontWeight = FontWeight.Bold, fontStyle = FontStyle.Italic),
+            start,
+            builder.length,
+          )
+          i = close + 3
+          continue
+        }
+      }
+
+      // 3. Bold: **...** (supports nested `code` or *italic*)
       if (i + 1 < n && input[i] == '*' && input[i + 1] == '*') {
         val close = findClosingDoubleStar(input, i + 2)
         if (close > i + 2) {
@@ -122,7 +144,7 @@ object InlineMarkdown {
         }
       }
 
-      // 3. Italic: *...* (must not start with whitespace so arithmetic like "2 * 3" stays literal)
+      // 4. Italic: *...* (must not start with whitespace so arithmetic like "2 * 3" stays literal)
       if (input[i] == '*' && i + 1 < n && !input[i + 1].isWhitespace() && input[i + 1] != '*') {
         val close = findClosingSingleStar(input, i + 1)
         if (close > i + 1) {
@@ -140,9 +162,34 @@ object InlineMarkdown {
     }
   }
 
+  private fun findClosingTripleStar(input: String, start: Int): Int {
+    var idx = start
+    while (idx + 2 < input.length) {
+      if (input[idx] == '`') {
+        val closeCode = input.indexOf('`', idx + 1)
+        if (closeCode > idx) {
+          idx = closeCode + 1
+          continue
+        }
+      }
+      if (input[idx] == '*' && input[idx + 1] == '*' && input[idx + 2] == '*') {
+        return idx
+      }
+      idx += 1
+    }
+    return -1
+  }
+
   private fun findClosingDoubleStar(input: String, start: Int): Int {
     var idx = start
     while (idx + 1 < input.length) {
+      if (input[idx] == '`') {
+        val closeCode = input.indexOf('`', idx + 1)
+        if (closeCode > idx) {
+          idx = closeCode + 1
+          continue
+        }
+      }
       if (input[idx] == '*' && input[idx + 1] == '*') {
         return idx
       }
@@ -162,8 +209,12 @@ object InlineMarkdown {
         }
       }
       if (input[idx] == '*') {
-        val isDouble = (idx + 1 < input.length && input[idx + 1] == '*')
-        if (!isDouble && idx > start && !input[idx - 1].isWhitespace()) {
+        val isDouble = idx + 1 < input.length && input[idx + 1] == '*'
+        if (isDouble) {
+          idx += 2
+          continue
+        }
+        if (idx > start && !input[idx - 1].isWhitespace()) {
           return idx
         }
       }
@@ -202,52 +253,75 @@ fun RichMarkdownBody(
     modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    blocks.forEach { block ->
-      when (block) {
-        is MarkdownBlock.Paragraph -> {
-          Text(
-            text = rememberMarkdown(block.text),
-            style = style,
-            color = color,
-          )
-        }
+    blocks.forEachIndexed { index, block ->
+      key(index, block) {
+        when (block) {
+          is MarkdownBlock.Paragraph -> {
+            Text(
+              text = rememberMarkdown(block.text),
+              style = style,
+              color = color,
+            )
+          }
 
-        is MarkdownBlock.CodeBlock -> {
-          Surface(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(12.dp),
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            border = BorderStroke(1.dp, varsity.cardBorder),
-          ) {
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .horizontalScroll(rememberScrollState())
-                .padding(12.dp),
-              verticalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-              if (!block.language.isNullOrBlank()) {
-                Text(
-                  text = block.language.uppercase(),
-                  style = MaterialTheme.typography.labelSmall,
-                  color = MaterialTheme.colorScheme.onSurfaceVariant,
-                  modifier = Modifier.padding(bottom = 4.dp),
-                )
-              }
-              val isDiff = block.language.equals("diff", ignoreCase = true)
-              block.code.lines().forEach { line ->
-                val lineColor = when {
-                  isDiff && line.startsWith("+") -> varsity.correctAccent
-                  isDiff && line.startsWith("-") -> varsity.wrongAccent
-                  else -> MaterialTheme.colorScheme.onSurface
+          is MarkdownBlock.CodeBlock -> {
+            val isDiff = block.language.equals("diff", ignoreCase = true)
+            val defaultCodeColor = MaterialTheme.colorScheme.onSurface
+            val correctColor = varsity.correctAccent
+            val wrongColor = varsity.wrongAccent
+            val highlightedCode = remember(block.code, isDiff, correctColor, wrongColor, defaultCodeColor) {
+              buildAnnotatedString {
+                val lines = block.code.lines()
+                lines.forEachIndexed { lineIdx, line ->
+                  if (lineIdx > 0) append('\n')
+                  val lineStart = length
+                  append(line)
+                  val lineColor = when {
+                    isDiff && line.startsWith("+") -> correctColor
+                    isDiff && line.startsWith("-") -> wrongColor
+                    else -> defaultCodeColor
+                  }
+                  if (lineColor != defaultCodeColor) {
+                    addStyle(SpanStyle(color = lineColor), lineStart, length)
+                  }
                 }
-                Text(
-                  text = line,
-                  style = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                  ),
-                  color = lineColor,
-                )
+              }
+            }
+
+            Surface(
+              modifier = Modifier.fillMaxWidth(),
+              shape = RoundedCornerShape(12.dp),
+              color = MaterialTheme.colorScheme.surfaceVariant,
+              border = BorderStroke(1.dp, varsity.cardBorder),
+            ) {
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                if (!block.language.isNullOrBlank()) {
+                  Text(
+                    text = block.language.uppercase(),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                ) {
+                  SelectionContainer {
+                    Text(
+                      text = highlightedCode,
+                      style = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                      ),
+                      color = defaultCodeColor,
+                    )
+                  }
+                }
               }
             }
           }

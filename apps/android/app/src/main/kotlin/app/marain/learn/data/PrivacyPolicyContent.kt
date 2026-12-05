@@ -17,6 +17,7 @@ object PrivacyPolicyContent {
   const val DEVELOPER = "Piyush Bodaa"
   const val WEBSITE_URL = "https://marain.fun"
   const val WEB_URL = "https://marain.fun/privacy"
+  const val SOURCE_CODE_URL = "https://github.com/piyushbodaa/marain"
   const val DEVELOPER_URL = "https://piyushbodaa.com"
 
   const val SUMMARY =
@@ -57,7 +58,7 @@ object PrivacyPolicyContent {
     PrivacyPolicySection(
       heading = "4. Permissions & Offline Design",
       paragraphs = listOf(
-        "All 7 units, 28 chapters, 84 practice drills, and 50 Phrasebook entries are bundled directly inside the app. Marain does not request android.permission.INTERNET, advertising ID permissions, or access to your camera, microphone, contacts, location, or external storage.",
+        "All 7 units, 28 chapters, 84 practice drills, 7 Unit Mastery Checks, and 50 Phrasebook entries are bundled directly inside the app. Marain does not request android.permission.INTERNET, advertising ID permissions, or access to your camera, microphone, contacts, location, or external storage.",
       ),
     ),
     PrivacyPolicySection(
@@ -67,10 +68,10 @@ object PrivacyPolicyContent {
       ),
     ),
     PrivacyPolicySection(
-      heading = "6. Policy Updates & Contact",
+      heading = "6. Open Source, Policy Updates & Contact",
       paragraphs = listOf(
-        "If Marain ever introduces optional online features in a future release, this Privacy Policy will be updated clearly before those changes take effect, along with a new effective date.",
-        "Questions about Marain (app.marain.learn)? Reach developer Piyush Bodaa via https://piyushbodaa.com. Website: https://marain.fun · Online copy: https://marain.fun/privacy.",
+        "Marain is open-source under the MIT License; you can audit the app and curriculum source code anytime at https://github.com/piyushbodaa/marain. If Marain ever introduces optional online features in a future release, this Privacy Policy will be updated clearly before those changes take effect, along with a new effective date.",
+        "Questions about this Privacy Policy or Marain (app.marain.learn)? Reach developer Piyush Bodaa via https://piyushbodaa.com. Website: https://marain.fun · Online copy: https://marain.fun/privacy.",
       ),
     ),
   )

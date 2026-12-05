@@ -46,6 +46,7 @@ data class UserProgress(
   val masteryBestScores: Map<String, Int> = emptyMap(),
   val masteryBestPercents: Map<String, Int> = emptyMap(),
   val masteryAttemptCounts: Map<String, Int> = emptyMap(),
+  val bestDailyXpEarned: Int = 0,
 )
 
 data class FluencyRankTier(

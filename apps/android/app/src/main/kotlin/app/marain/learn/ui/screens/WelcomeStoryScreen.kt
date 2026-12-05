@@ -1,5 +1,6 @@
 package app.marain.learn.ui.screens
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -11,15 +12,17 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -32,6 +35,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -39,9 +43,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.marain.learn.data.ProgressEngine
@@ -54,10 +58,20 @@ import app.marain.learn.ui.theme.PlusJakartaSansFontFamily
 fun WelcomeStoryScreen(
   onFinish: () -> Unit,
   modifier: Modifier = Modifier,
+  isReplay: Boolean = false,
 ) {
   val marain = LocalMarainColors.current
   var page by rememberSaveable { mutableIntStateOf(0) }
   val totalSlides = 3
+  val scrollState = rememberScrollState()
+
+  LaunchedEffect(page) {
+    scrollState.scrollTo(0)
+  }
+
+  BackHandler(enabled = page > 0) {
+    page -= 1
+  }
 
   Surface(
     modifier = modifier.fillMaxSize(),
@@ -66,8 +80,7 @@ fun WelcomeStoryScreen(
     Column(
       modifier = Modifier
         .fillMaxSize()
-        .statusBarsPadding()
-        .navigationBarsPadding()
+        .windowInsetsPadding(WindowInsets.safeDrawing)
         .padding(horizontal = 24.dp, vertical = 16.dp),
     ) {
       // Minimal Editorial Top Row
@@ -88,7 +101,7 @@ fun WelcomeStoryScreen(
         if (page < totalSlides - 1) {
           TextButton(onClick = onFinish) {
             Text(
-              text = "Skip",
+              text = if (isReplay) "Close" else "Skip",
               style = MaterialTheme.typography.labelLarge,
               color = marain.inkMuted,
             )
@@ -101,7 +114,7 @@ fun WelcomeStoryScreen(
         modifier = Modifier
           .weight(1f)
           .fillMaxWidth()
-          .verticalScroll(rememberScrollState()),
+          .verticalScroll(scrollState),
         contentAlignment = Alignment.CenterStart,
       ) {
         AnimatedContent(targetState = page, label = "welcomeSlide") { currentSlide ->
@@ -134,47 +147,32 @@ fun WelcomeStoryScreen(
         }
       }
 
-      // Chunky Tactile Primary CTA — opens Lesson 1 directly
+      // Chunky Tactile Primary CTA — opens Lesson 1 on fresh onboarding, or Done on replay
       TactileButton(
         onClick = {
           if (page < totalSlides - 1) page += 1 else onFinish()
         },
         modifier = Modifier.fillMaxWidth(),
       ) {
+        val ctaLabel = when {
+          page < totalSlides - 1 -> "Continue"
+          isReplay -> "Done"
+          else -> "Start Lesson 1"
+        }
         Text(
-          text = if (page < totalSlides - 1) "Continue" else "Start Lesson 1",
+          text = ctaLabel,
           style = MaterialTheme.typography.labelLarge,
           fontWeight = FontWeight.Bold,
         )
-        Spacer(modifier = Modifier.width(6.dp))
-        Icon(
-          imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-          contentDescription = null,
-          modifier = Modifier.size(18.dp),
-        )
+        if (!isReplay || page < totalSlides - 1) {
+          Spacer(modifier = Modifier.width(6.dp))
+          Icon(
+            imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+          )
+        }
       }
-    }
-  }
-}
-
-@Composable
-fun MarainMonogramBadge(
-  size: Dp = 38.dp,
-  modifier: Modifier = Modifier,
-) {
-  Surface(
-    modifier = modifier.size(size),
-    shape = RoundedCornerShape(10.dp),
-    color = MaterialTheme.colorScheme.primary,
-  ) {
-    Box(contentAlignment = Alignment.Center) {
-      Text(
-        text = "M",
-        fontFamily = LoraFontFamily,
-        fontWeight = FontWeight.Bold,
-        fontSize = (size.value * 0.48f).sp,
-        color = MaterialTheme.colorScheme.onPrimary,
-      )
     }
   }
 }
@@ -293,11 +291,10 @@ private fun SlideTwoFluencyLadder() {
           ) {
             Text(
               text = tier.cefrCode,
-              fontFamily = PlusJakartaSansFontFamily,
+              style = MaterialTheme.typography.labelMedium,
               fontWeight = FontWeight.ExtraBold,
-              fontSize = 13.sp,
               color = if (idx == 0) MaterialTheme.colorScheme.primary else marain.inkMuted,
-              modifier = Modifier.width(26.dp),
+              modifier = Modifier.defaultMinSize(minWidth = 28.dp),
             )
             Text(
               text = tier.title,
@@ -374,7 +371,7 @@ private fun WelcomeFeatureRow(
   index: String,
   title: String,
   body: String,
-  border: androidx.compose.ui.graphics.Color,
+  border: Color,
 ) {
   Surface(
     modifier = Modifier.fillMaxWidth(),

@@ -1,6 +1,6 @@
 # Marain — Google Play Console Upload & Direct Install Guide
 
-Everything needed to publish **Marain** (`app.marain.learn`, v1.2.1 / versionCode 5) — *Learn Marain: The Language of AI* — to Google Play Console and install it immediately on any Android 8.0+ phone.
+Everything needed to publish **Marain** (`app.marain.learn`, v1.2.2 / versionCode 6) — *Learn Marain: The Language of AI* — to Google Play Console and install it immediately on any Android 8.0+ phone.
 
 ---
 
@@ -35,14 +35,14 @@ Everything needed to publish **Marain** (`app.marain.learn`, v1.2.1 / versionCod
   ```text
   Learn Marain — The Language of AI.
 
-  Everyone around you suddenly speaks a new language: LLMs, tokens, context windows, API keys, harnesses, MCP, and Claude Code. Marain takes you from A1 First Contact to C2 Fluent Builder in 5 minutes a day — 100% offline, with zero tech background required.
+  Everyone around you suddenly speaks a new language: LLMs, tokens, context windows, API keys, harnesses, MCP, and Claude Code. Marain takes you from A0 Newcomer to C2 Fluent Builder in 5 minutes a day — 100% offline, with zero tech background required.
 
   READ LIKE VARSITY. PRACTICE LIKE DUOLINGO.
-  • Winding Language Path (7 Units · 28 Lessons): Follow a clear stepping-stone path from A1 to C2 with color-coded Unit Guidebooks, daily 50 XP goals, and streaks.
+  • Winding Language Path (7 Units · 28 Lessons): Follow a clear stepping-stone path starting at A0 Newcomer and unlocking A1–C2 through 7 Unit Mastery Checks, with color-coded Unit Guidebooks, daily 50 XP goals, and streaks.
   • Practice Drills with Hearts & Combos: 84 interactive Multiple Choice, Myth Buster, and Spot-the-Mistake drills with instant plain-English explanations, 5 Hearts (free instant recharge), and combo streak bonuses.
   • Interactive AI Phrasebook & Flashcards: Master 50 essential AI terms across 6 categories—browse searchable plain-English definitions or flip interactive Flashcards to earn XP.
   • Calm Editorial Reader: Every chapter opens with a memorable Everyday Analogy plus Pro Tips, Myth Busters, Examples, and Warnings—with live Light, Warm Sepia, and Dark themes plus S / M / L text sizing.
-  • CEFR Fluency Ladder & Milestones: Track your progression across A1 First Contact, A2 Signal Listener, B1 Key Bearer, B2 Terminal Speaker, C1 Web Shaper, and C2 Fluent Builder.
+  • CEFR Fluency Ladder & Milestones: Start at A0 Newcomer and unlock A1 First Contact, A2 Signal Listener, B1 Key Bearer, B2 Terminal Speaker, C1 Web Shaper, and C2 Fluent Builder by passing Unit Mastery Checks.
 
   7 COMPLETE UNITS
   1. What Even Is AI? (LLMs, next-token prediction, Claude, Gemini, GPT, open weights)
@@ -80,9 +80,9 @@ Use these exact facts when completing the **App Content → Data Safety** form i
 4. In the left sidebar, open **Testing → Internal testing** and click **Create new release**.
 5. Under **App signing**, opt in to **Play App Signing** (recommended by Google Play).
 6. Drag and drop `apps/android/app/build/outputs/bundle/release/app-release.aab` into **App bundles**.
-7. Set **Release name**: `1.2.1 (5)` and **Release notes**:
+7. Set **Release name**: `1.2.2 (6)` and **Release notes**:
    ```text
-   v1.2.1 — Updated app website and Privacy Policy links to https://marain.fun and https://marain.fun/privacy.
+   v1.2.2 — Bug fixes, navigation & quiz stability, streak/progress reliability, WCAG & accessibility polish.
    ```
 8. Click **Next → Save → Publish to Internal testing**, then add tester Gmail addresses under the **Testers** tab and share the opt-in link.
 
@@ -105,17 +105,17 @@ Once `app.marain.learn` exists in Google Play Console (and the first `.aab` has 
 
 ```bash
 # 1. Dry run — verify version parsing, release notes (<= 500 chars), key, and AAB with zero network calls
-./publish-internal.sh --dry-run --skip-build --notes "v1.2.1 internal test"
+./publish-internal.sh --dry-run --skip-build --notes "v1.2.2 internal test"
 
-# 2. Upload the already-built signed v1.2.1 (5) bundle directly to Internal Testing
-./publish-internal.sh --skip-build --notes "v1.2.1 — Updated app website and Privacy Policy links to https://marain.fun and https://marain.fun/privacy."
+# 2. Upload the already-built signed v1.2.2 (6) bundle directly to Internal Testing
+./publish-internal.sh --skip-build --notes "v1.2.2 — Bug fixes, navigation & quiz stability, streak/progress reliability, WCAG & accessibility polish."
 
 # 3. Auto-increment versionCode, rebuild curriculum + tests + signed AAB, and upload to Internal Testing
-./publish-internal.sh --bump --notes "v1.2.2 — Bug fixes and polish"
+./publish-internal.sh --bump --version-name 1.2.3 --track internal --notes "v1.2.3 — Bug fixes and polish"
 
 # 4. Optional flags: change versionName, choose another track, or upload as draft on a brand-new draft app
 ./publish-internal.sh --bump --version-name 1.3.0 --track beta --notes "v1.3.0 beta release"
-./publish-internal.sh --skip-build --status draft --notes "v1.2.1 draft internal release"
+./publish-internal.sh --skip-build --status draft --notes "v1.2.2 draft internal release"
 ```
 
 ---

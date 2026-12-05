@@ -1,4 +1,5 @@
-import type { LabDefinition } from './types';
+import { getLabMetadataById } from '../data/curriculum';
+import type { LabDefinition, LabId } from './types';
 import { TokenizerLab } from './TokenizerLab';
 import { ApiCreditsLab } from './ApiCreditsLab';
 import { HarnessAgentLab } from './HarnessAgentLab';
@@ -11,6 +12,7 @@ export type {
   ApiConfig,
   LabProps,
   LabDefinition,
+  LabMissionItem,
   ApiProvider,
   ExportProjectResult,
   OpenPathResult,
@@ -19,6 +21,7 @@ export type {
   ProviderCallResponse,
   EnvironmentInfo,
   Zero2AIBridgeAPI,
+  MarainBridge,
 } from './types';
 
 export {
@@ -41,53 +44,90 @@ export {
   AppBuilderLab,
 };
 
+function buildLabDefinition(
+  id: LabId,
+  badge: string,
+  fallback: { title: string; subtitle: string; xpReward: number; estimatedMinutes: number },
+  component: LabDefinition['component']
+): LabDefinition {
+  const meta = getLabMetadataById(id);
+  return {
+    id,
+    title: meta?.title ?? fallback.title,
+    subtitle: meta?.subtitle ?? fallback.subtitle,
+    description: meta?.description,
+    badge,
+    estimatedMinutes: meta?.estimatedMinutes ?? fallback.estimatedMinutes,
+    xpReward: meta?.xpReward ?? fallback.xpReward,
+    component,
+  };
+}
+
 export const LAB_REGISTRY: LabDefinition[] = [
-  {
-    id: 'tokenizer',
-    title: 'Tokenizer & Context Desk',
-    subtitle: 'See how AI chunks text into tokens and what happens when its working desk overflows.',
-    badge: 'Foundations',
-    xpReward: 75,
-    component: TokenizerLab,
-  },
-  {
-    id: 'api-credits',
-    title: 'AI Credits & API Keys Lab',
-    subtitle: 'Compare $20 plans vs pay-as-you-go tokens, spot leaked keys, and inspect a live API call.',
-    badge: 'Money & Safety',
-    xpReward: 75,
-    component: ApiCreditsLab,
-  },
-  {
-    id: 'harness-agent',
-    title: 'Model vs Harness Simulator',
-    subtitle: 'Toggle file & terminal tools to watch an AI agent loop with human-in-the-loop approvals.',
-    badge: 'Agents',
-    xpReward: 80,
-    component: HarnessAgentLab,
-  },
-  {
-    id: 'claude-cli',
-    title: 'Claude Code CLI Dojo',
-    subtitle: 'Zero-fear guided terminal & Claude Code workflow plus a safe Linux command sandbox.',
-    badge: 'CLI & Git',
-    xpReward: 90,
-    component: ClaudeCliLab,
-  },
-  {
-    id: 'website-builder',
-    title: 'Website Builder Studio',
-    subtitle: 'Assemble structured prompts, generate & iterate live, read plain-English code, and export.',
-    badge: 'Build a Website',
-    xpReward: 100,
-    component: WebsiteBuilderLab,
-  },
-  {
-    id: 'app-builder',
-    title: 'Stateful App Builder Studio',
-    subtitle: 'Build a real data-driven mini-app, inspect saved state, squash a live bug, and export.',
-    badge: 'Build an App',
-    xpReward: 100,
-    component: AppBuilderLab,
-  },
+  buildLabDefinition(
+    'tokenizer',
+    'Foundations',
+    {
+      title: 'Token & Context Playground',
+      subtitle: 'See how AI slices text into tokens and fills its working desk',
+      xpReward: 75,
+      estimatedMinutes: 10,
+    },
+    TokenizerLab
+  ),
+  buildLabDefinition(
+    'api-credits',
+    'Money & Safety',
+    {
+      title: 'API Keys & AI Credits Lab',
+      subtitle: 'Compare subscriptions vs. pay-as-you-go pricing and spot leaked keys',
+      xpReward: 75,
+      estimatedMinutes: 10,
+    },
+    ApiCreditsLab
+  ),
+  buildLabDefinition(
+    'harness-agent',
+    'Agents',
+    {
+      title: 'Harness & Agent Simulator',
+      subtitle: 'Compare a raw text-only model against an AI agent with real tools',
+      xpReward: 80,
+      estimatedMinutes: 12,
+    },
+    HarnessAgentLab
+  ),
+  buildLabDefinition(
+    'claude-cli',
+    'CLI & Git',
+    {
+      title: 'Claude Code CLI Dojo',
+      subtitle: 'Practice terminal commands, diff approvals, and safe undo without fear',
+      xpReward: 90,
+      estimatedMinutes: 15,
+    },
+    ClaudeCliLab
+  ),
+  buildLabDefinition(
+    'website-builder',
+    'Build a Website',
+    {
+      title: 'Website Builder Studio',
+      subtitle: 'Turn a structured mini-spec into a live website and export it to disk',
+      xpReward: 100,
+      estimatedMinutes: 15,
+    },
+    WebsiteBuilderLab
+  ),
+  buildLabDefinition(
+    'app-builder',
+    'Build an App',
+    {
+      title: 'App Builder & Debug Studio',
+      subtitle: 'Build a real stateful app, inject a bug, and fix it like a pro',
+      xpReward: 100,
+      estimatedMinutes: 15,
+    },
+    AppBuilderLab
+  ),
 ];

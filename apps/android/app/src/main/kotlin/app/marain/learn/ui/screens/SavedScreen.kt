@@ -10,13 +10,19 @@ import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -30,12 +36,15 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import app.marain.learn.data.ProgressEngine
 import app.marain.learn.data.UserProgress
 import app.marain.learn.data.model.Chapter
 import app.marain.learn.data.model.Curriculum
@@ -56,14 +65,21 @@ fun SavedScreen(
   modifier: Modifier = Modifier,
 ) {
   val marain = LocalMarainColors.current
-  val savedPairs = curriculum.allChaptersOrdered()
-    .filter { it.id in progress.bookmarkedChapterIds }
-    .mapNotNull { chapter ->
-      curriculum.findModule(chapter.moduleId)?.let { module -> module to chapter }
-    }
+  val savedPairs = remember(curriculum, progress.bookmarkedChapterIds) {
+    curriculum.allChaptersOrdered()
+      .filter { it.id in progress.bookmarkedChapterIds }
+      .mapNotNull { chapter ->
+        curriculum.findModule(chapter.moduleId)?.let { module -> module to chapter }
+      }
+  }
+  val totalQuizzes = remember(curriculum) {
+    curriculum.allChaptersOrdered().sumOf { it.quiz.size }
+  }
 
   LazyColumn(
-    modifier = modifier.fillMaxSize(),
+    modifier = modifier
+      .fillMaxSize()
+      .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
     verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {
@@ -121,7 +137,7 @@ fun SavedScreen(
             TactileButton(
               onClick = onBrowseModules,
               modifier = Modifier.fillMaxWidth(),
-              height = 46.dp,
+              height = 48.dp,
             ) {
               Text(
                 text = "Explore Learning Path",
@@ -147,7 +163,7 @@ fun SavedScreen(
               SavedChapterRow(
                 module = module,
                 chapter = chapter,
-                isMastered = chapter.id in progress.completedQuizChapterIds,
+                isMastered = ProgressEngine.isChapterMastered(progress, chapter),
                 onOpen = { onOpenChapter(chapter.id) },
                 onRemoveBookmark = { onToggleBookmark(chapter.id) },
               )
@@ -159,7 +175,6 @@ fun SavedScreen(
 
     // Understated Offline-First AI Manual Callout (Editorial left-bar — zero card-on-card clutter)
     item(key = "offline_manual_callout") {
-      val totalQuizzes = curriculum.allChaptersOrdered().sumOf { it.quiz.size }
       Row(
         modifier = Modifier
           .fillMaxWidth()
@@ -194,12 +209,13 @@ fun SavedScreen(
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
-          Spacer(modifier = Modifier.height(4.dp))
+          Spacer(modifier = Modifier.height(2.dp))
           Row(
             modifier = Modifier
+              .heightIn(min = 48.dp)
               .clip(RoundedCornerShape(8.dp))
-              .clickable(onClick = onOpenPrivacyPolicy)
-              .padding(vertical = 4.dp),
+              .clickable(role = Role.Button, onClick = onOpenPrivacyPolicy)
+              .padding(horizontal = 4.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
           ) {
@@ -240,13 +256,15 @@ private fun SavedChapterRow(
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .clickable(onClick = onOpen)
-      .padding(horizontal = 16.dp, vertical = 14.dp),
+      .clickable(role = Role.Button, onClick = onOpen)
+      .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
     horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.Top,
   ) {
     Column(
-      modifier = Modifier.weight(1f),
+      modifier = Modifier
+        .weight(1f)
+        .padding(vertical = 2.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       val status = if (isMastered) " · MASTERED" else ""
@@ -274,10 +292,7 @@ private fun SavedChapterRow(
       )
     }
 
-    IconButton(
-      onClick = onRemoveBookmark,
-      modifier = Modifier.size(32.dp),
-    ) {
+    IconButton(onClick = onRemoveBookmark) {
       Icon(
         imageVector = Icons.Rounded.Bookmark,
         contentDescription = "Remove bookmark",

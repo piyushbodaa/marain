@@ -2,56 +2,74 @@ package app.marain.learn.ui
 
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
 import app.marain.learn.data.CurriculumRepository
-import app.marain.learn.data.FluencyRankProgress
 import app.marain.learn.data.FontScaleOption
 import app.marain.learn.data.MasteryCheckOutcome
-import app.marain.learn.data.NextLearningAction
 import app.marain.learn.data.PhraseMasteryOutcome
-import app.marain.learn.data.ProgressEngine
 import app.marain.learn.data.ProgressRepository
 import app.marain.learn.data.QuizCompletionOutcome
 import app.marain.learn.data.ReadingTheme
-import app.marain.learn.data.UnitMasteryStatus
 import app.marain.learn.data.UserProgress
 import app.marain.learn.data.model.Curriculum
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.LocalDate
+
+sealed interface CurriculumUiState {
+  data object Loading : CurriculumUiState
+  data class Ready(val curriculum: Curriculum) : CurriculumUiState
+  data class Error(val message: String) : CurriculumUiState
+}
 
 class MarainViewModel(application: Application) : AndroidViewModel(application) {
-  private val curriculumRepository = CurriculumRepository(application.applicationContext)
-  private val progressRepository = ProgressRepository(application.applicationContext)
+  private val appContext = application.applicationContext
+  private val curriculumRepository = CurriculumRepository(appContext)
 
-  val curriculum: Curriculum = curriculumRepository.loadCurriculum()
-  val progress: StateFlow<UserProgress> = progressRepository.progress
+  @Volatile
+  private var progressRepository: ProgressRepository? = null
+  private var progressCollectionJob: Job? = null
+  private var loadJob: Job? = null
 
-  fun todayEpochDay(): Long = progressRepository.currentEpochDay()
+  private val _curriculumState = MutableStateFlow<CurriculumUiState>(CurriculumUiState.Loading)
+  val curriculumState: StateFlow<CurriculumUiState> = _curriculumState.asStateFlow()
 
-  fun fluencyRank(state: UserProgress = progress.value): FluencyRankProgress =
-    ProgressEngine.fluencyRank(state, curriculum)
+  private val _progress = MutableStateFlow(UserProgress())
+  val progress: StateFlow<UserProgress> = _progress.asStateFlow()
 
-  fun nextLearningAction(state: UserProgress = progress.value): NextLearningAction? =
-    ProgressEngine.nextLearningAction(state, curriculum)
+  private val _todayEpochDay = MutableStateFlow(LocalDate.now().toEpochDay())
+  val todayEpochDay: StateFlow<Long> = _todayEpochDay.asStateFlow()
 
-  fun firstLessonChapterId(): String? =
-    ProgressEngine.firstLessonChapterId(curriculum)
-
-  fun unitMasteryStatus(moduleId: String, state: UserProgress = progress.value): UnitMasteryStatus? =
-    curriculum.findModule(moduleId)?.let { ProgressEngine.unitMasteryStatus(state, it) }
-
-  fun onCompleteOnboarding() {
-    progressRepository.completeOnboarding()
+  init {
+    loadInitialData()
   }
 
-  fun onReplayOnboarding() {
-    progressRepository.resetOnboarding()
+  fun retryLoadCurriculum() {
+    loadInitialData()
+  }
+
+  fun refreshTodayEpochDay() {
+    val latest = progressRepository?.currentEpochDay() ?: LocalDate.now().toEpochDay()
+    if (_todayEpochDay.value != latest) {
+      _todayEpochDay.value = latest
+    }
+  }
+
+  fun onCompleteOnboarding() {
+    requireProgressRepository().completeOnboarding()
   }
 
   fun onChapterOpened(chapterId: String) {
-    progressRepository.markChapterOpened(chapterId)
+    requireProgressRepository().markChapterOpened(chapterId)
   }
 
   fun onMarkChapterRead(chapterId: String) {
-    progressRepository.markChapterRead(chapterId)
+    requireProgressRepository().markChapterRead(chapterId)
   }
 
   fun onQuizCompleted(
@@ -60,7 +78,7 @@ class MarainViewModel(application: Application) : AndroidViewModel(application) 
     totalQuestions: Int,
     chapterXpReward: Int,
     maxCombo: Int,
-  ): QuizCompletionOutcome = progressRepository.recordQuizResult(
+  ): QuizCompletionOutcome = requireProgressRepository().recordQuizResult(
     chapterId = chapterId,
     correctCount = correctCount,
     totalQuestions = totalQuestions,
@@ -73,29 +91,79 @@ class MarainViewModel(application: Application) : AndroidViewModel(application) 
     correctCount: Int,
     totalQuestions: Int,
   ): MasteryCheckOutcome {
-    val module = requireNotNull(curriculum.findModule(moduleId)) {
+    val loadedCurriculum = (_curriculumState.value as? CurriculumUiState.Ready)?.curriculum
+      ?: curriculumRepository.loadCurriculum()
+    val module = requireNotNull(loadedCurriculum.findModule(moduleId)) {
       "Unknown curriculum moduleId: $moduleId"
     }
-    return progressRepository.recordMasteryCheckResult(
+    return requireProgressRepository().recordMasteryCheckResult(
       module = module,
       correctCount = correctCount,
       totalQuestions = totalQuestions,
-      curriculum = curriculum,
+      curriculum = loadedCurriculum,
     )
   }
 
   fun onMarkPhraseMastered(termId: String): PhraseMasteryOutcome =
-    progressRepository.markPhraseMastered(termId)
+    requireProgressRepository().markPhraseMastered(termId)
 
   fun onToggleBookmark(chapterId: String) {
-    progressRepository.toggleBookmark(chapterId)
+    requireProgressRepository().toggleBookmark(chapterId)
   }
 
   fun onSelectReadingTheme(theme: ReadingTheme) {
-    progressRepository.setReadingTheme(theme)
+    requireProgressRepository().setReadingTheme(theme)
   }
 
   fun onSelectFontScale(scale: FontScaleOption) {
-    progressRepository.setFontScale(scale)
+    requireProgressRepository().setFontScale(scale)
+  }
+
+  private fun loadInitialData() {
+    loadJob?.cancel()
+    _curriculumState.value = CurriculumUiState.Loading
+    loadJob = viewModelScope.launch {
+      if (progressRepository == null) {
+        val loadedRepo = withContext(Dispatchers.IO) {
+          ProgressRepository(appContext)
+        }
+        attachProgressRepository(loadedRepo)
+      }
+
+      val result = withContext(Dispatchers.IO) {
+        curriculumRepository.loadCurriculumResult()
+      }
+      result.fold(
+        onSuccess = { curriculum ->
+          _curriculumState.value = CurriculumUiState.Ready(curriculum)
+        },
+        onFailure = { error ->
+          _curriculumState.value = CurriculumUiState.Error(
+            message = error.localizedMessage?.takeIf { it.isNotBlank() }
+              ?: "Unable to load the offline Marain curriculum.",
+          )
+        },
+      )
+    }
+  }
+
+  private fun attachProgressRepository(repo: ProgressRepository) {
+    progressRepository = repo
+    _progress.value = repo.progress.value
+    _todayEpochDay.value = repo.currentEpochDay()
+    if (progressCollectionJob == null) {
+      progressCollectionJob = viewModelScope.launch {
+        repo.progress.collect { state ->
+          _progress.value = state
+        }
+      }
+    }
+  }
+
+  private fun requireProgressRepository(): ProgressRepository {
+    progressRepository?.let { return it }
+    val created = ProgressRepository(appContext)
+    attachProgressRepository(created)
+    return created
   }
 }

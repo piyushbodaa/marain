@@ -54,18 +54,26 @@ class CurriculumParsingTest {
     val seenModuleIds = mutableSetOf<String>()
     val seenChapterIds = mutableSetOf<String>()
     val seenMasteryCheckIds = mutableSetOf<String>()
+    val seenGlobalQuizIds = mutableSetOf<String>()
     val allFourOptionQuestions = mutableListOf<QuizQuestion>()
     val validQuestionTypes = setOf("multiple_choice", "true_false", "spot_mistake")
     val validCalloutTypes = setOf("tip", "myth", "example", "warning")
     val hexRegex = Regex("^#[0-9A-Fa-f]{6}$")
 
-    fun validateQuestion(q: QuizQuestion, seenIds: MutableSet<String>, ownerLabel: String) {
-      assertTrue("Duplicate quiz id ${q.id} in $ownerLabel", seenIds.add(q.id))
+    fun validateQuestion(q: QuizQuestion, ownerLabel: String) {
+      assertTrue("Quiz id blank in $ownerLabel", q.id.isNotBlank())
+      assertTrue("Duplicate global quiz id '${q.id}' in $ownerLabel", seenGlobalQuizIds.add(q.id))
       assertTrue("Invalid quiz type '${q.type}' in ${q.id}", q.type.lowercase() in validQuestionTypes)
       assertTrue("Question text blank in ${q.id}", q.question.isNotBlank())
       assertTrue("Quiz ${q.id} must have >= 2 options", q.options.size >= 2)
       assertTrue("correctIndex ${q.correctIndex} out of bounds in ${q.id}", q.correctIndex in q.options.indices)
       assertFalse("Option text cannot be blank in ${q.id}", q.options.any { it.isBlank() })
+      val normalizedOptions = q.options.map { it.trim().lowercase() }
+      assertEquals(
+        "Quiz ${q.id} contains duplicate answer options",
+        q.options.size,
+        normalizedOptions.toSet().size,
+      )
       assertTrue("Explanation blank in ${q.id}", q.explanation.isNotBlank())
       if (q.options.size == 4) {
         allFourOptionQuestions.add(q)
@@ -95,13 +103,22 @@ class CurriculumParsingTest {
       assertTrue("MasteryCheck xpReward must be positive on ${module.id}", masteryCheck.xpReward > 0)
       assertTrue("MasteryCheck estimatedMinutes must be positive on ${module.id}", masteryCheck.estimatedMinutes > 0)
       assertTrue("MasteryCheck on ${module.id} must have >= 4 questions", masteryCheck.questions.size >= 4)
-      val seenMcQuizIds = mutableSetOf<String>()
       masteryCheck.questions.forEach { q ->
-        validateQuestion(q, seenMcQuizIds, "masteryCheck ${masteryCheck.id}")
+        validateQuestion(q, "masteryCheck ${masteryCheck.id}")
       }
 
-      module.chapters.forEach { chapter ->
+      val seenChapterNumbersInModule = mutableSetOf<Int>()
+      module.chapters.forEachIndexed { chIdx, chapter ->
         assertTrue("Duplicate chapter id: ${chapter.id}", seenChapterIds.add(chapter.id))
+        assertTrue(
+          "Duplicate chapter number ${chapter.number} in ${module.id}",
+          seenChapterNumbersInModule.add(chapter.number),
+        )
+        assertEquals(
+          "Chapters in ${module.id} must be numbered sequentially",
+          chIdx + 1,
+          chapter.number,
+        )
         assertEquals("Chapter moduleId mismatch on ${chapter.id}", module.id, chapter.moduleId)
         assertTrue("Chapter title blank: ${chapter.id}", chapter.title.isNotBlank())
         assertTrue("Chapter summary blank: ${chapter.id}", chapter.summary.isNotBlank())
@@ -111,6 +128,10 @@ class CurriculumParsingTest {
         assertTrue("Analogy body blank: ${chapter.id}", chapter.analogy.body.isNotBlank())
         assertTrue("Chapter ${chapter.id} must have >= 3 sections", chapter.sections.size >= 3)
         assertTrue("Chapter ${chapter.id} must have >= 3 keyTakeaways", chapter.keyTakeaways.size >= 3)
+        assertFalse(
+          "Chapter ${chapter.id} contains blank keyTakeaway",
+          chapter.keyTakeaways.any { it.isBlank() },
+        )
         assertTrue("Chapter ${chapter.id} must have >= 3 quiz questions", chapter.quiz.size >= 3)
 
         chapter.sections.forEach { section ->
@@ -133,12 +154,41 @@ class CurriculumParsingTest {
           assertTrue("Unresolved relatedLabId '$labId' in ${chapter.id}", labId in labIds)
         }
 
-        val seenQuizIds = mutableSetOf<String>()
         chapter.quiz.forEach { q ->
-          validateQuestion(q, seenQuizIds, "chapter ${chapter.id}")
+          validateQuestion(q, "chapter ${chapter.id}")
         }
       }
     }
+
+    // Validate all LabInfo records
+    curriculum.labs.forEach { lab ->
+      assertTrue("Lab id blank", lab.id.isNotBlank())
+      assertTrue("Lab title blank: ${lab.id}", lab.title.isNotBlank())
+      assertTrue("Lab subtitle blank: ${lab.id}", lab.subtitle.isNotBlank())
+      assertTrue("Lab difficulty blank: ${lab.id}", lab.difficulty.isNotBlank())
+      assertTrue("Lab description blank: ${lab.id}", lab.description.isNotBlank())
+      assertTrue("Lab estimatedMinutes must be positive: ${lab.id}", lab.estimatedMinutes > 0)
+      assertTrue("Lab xpReward must be positive: ${lab.id}", lab.xpReward > 0)
+      assertTrue("Lab ${lab.id} references unknown moduleId '${lab.moduleId}'", lab.moduleId in seenModuleIds)
+    }
+
+    // Verify cached Curriculum index lookups match parsed content
+    assertEquals(curriculum.modules.size, curriculum.orderedModules().size)
+    assertEquals(curriculum.totalChapters, curriculum.allChaptersOrdered().size)
+    curriculum.modules.forEach { mod ->
+      assertEquals(mod, curriculum.findModule(mod.id))
+      mod.chapters.forEach { ch ->
+        assertEquals(ch, curriculum.findChapter(ch.id))
+        assertEquals(mod, curriculum.findModuleForChapter(ch.id))
+      }
+    }
+    curriculum.glossary.forEach { term ->
+      assertEquals(term, curriculum.findGlossaryTerm(term.id))
+    }
+    curriculum.labs.forEach { lab ->
+      assertEquals(lab, curriculum.findLab(lab.id))
+    }
+    assertNull(curriculum.findLab(null))
 
     // Unit 1 must be a tight, phone-only experience with zero desktop-lab pointers
     val unit1 = curriculum.orderedModules().first()

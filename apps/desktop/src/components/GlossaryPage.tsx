@@ -25,8 +25,8 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ terms, initialSearch
   const [expandAll, setExpandAll] = useState(false);
 
   useEffect(() => {
+    setQuery(initialSearch);
     if (initialSearch) {
-      setQuery(initialSearch);
       setCategory('all');
     }
   }, [initialSearch]);
@@ -157,6 +157,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ terms, initialSearch
                 <button
                   type="button"
                   onClick={() => toggleCard(item.id)}
+                  aria-expanded={isExpanded}
                   className="flex w-full items-start justify-between gap-3 text-left"
                 >
                   <div>

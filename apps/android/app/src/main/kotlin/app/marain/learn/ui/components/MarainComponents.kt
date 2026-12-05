@@ -14,31 +14,25 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AutoAwesome
-import androidx.compose.material.icons.rounded.Build
+import androidx.compose.material.icons.rounded.Cancel
 import androidx.compose.material.icons.rounded.Check
-import androidx.compose.material.icons.rounded.Code
-import androidx.compose.material.icons.rounded.Devices
-import androidx.compose.material.icons.rounded.Key
-import androidx.compose.material.icons.rounded.Language
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Memory
-import androidx.compose.material.icons.rounded.PhoneAndroid
-import androidx.compose.material.icons.rounded.Psychology
-import androidx.compose.material.icons.rounded.RocketLaunch
-import androidx.compose.material.icons.rounded.SmartToy
-import androidx.compose.material.icons.rounded.Terminal
-import androidx.compose.material.icons.rounded.Token
-import androidx.compose.material.icons.rounded.Web
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -54,43 +48,16 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import app.marain.learn.data.FontScaleOption
 import app.marain.learn.data.ReadingTheme
 import app.marain.learn.data.model.GlossaryTerm
 import app.marain.learn.ui.theme.LocalMarainColors
-
-fun parseAccentColor(hex: String, fallback: Color = Color(0xFF1B4D3E)): Color {
-  val cleaned = hex.trim().removePrefix("#")
-  return runCatching {
-    when (cleaned.length) {
-      6 -> Color(("FF$cleaned").toLong(16))
-      8 -> Color(cleaned.toLong(16))
-      else -> fallback
-    }
-  }.getOrDefault(fallback)
-}
-
-fun moduleIconFor(iconKey: String): ImageVector = when (iconKey.lowercase().trim()) {
-  "brain", "psychology", "ai", "spark", "sparkles" -> Icons.Rounded.Psychology
-  "layers" -> Icons.Rounded.Layers
-  "token", "tokens", "puzzle", "message", "chat", "text" -> Icons.Rounded.Token
-  "key", "wallet", "coins", "money", "credit", "credits", "dollar", "billing" -> Icons.Rounded.Key
-  "cpu", "memory" -> Icons.Rounded.Memory
-  "agent", "agents", "bot", "robot", "harness", "hub", "workflow" -> Icons.Rounded.SmartToy
-  "terminal", "cli", "console", "shell", "command" -> Icons.Rounded.Terminal
-  "globe" -> Icons.Rounded.Language
-  "web", "website", "browser", "layout" -> Icons.Rounded.Web
-  "smartphone", "phone", "mobile" -> Icons.Rounded.PhoneAndroid
-  "app", "rocket", "launch", "build" -> Icons.Rounded.RocketLaunch
-  "code" -> Icons.Rounded.Code
-  "devices" -> Icons.Rounded.Devices
-  "tools", "wrench" -> Icons.Rounded.Build
-  else -> Icons.Rounded.AutoAwesome
-}
 
 fun categoryDisplayLabel(category: String): String = when (category.lowercase().trim()) {
   "all" -> "All"
@@ -105,7 +72,7 @@ fun categoryDisplayLabel(category: String): String = when (category.lowercase().
 
 /**
  * Chunky Duolingo-style tactile 3D button with a darker solid bottom lip that physically
- * depresses when pressed.
+ * depresses when pressed without squashing or clipping scaled text.
  */
 @Composable
 fun TactileButton(
@@ -139,31 +106,32 @@ fun TactileButton(
 
   Box(
     modifier = modifier
-      .height(height + lipDepth)
-      .clip(RoundedCornerShape(cornerRadius))
+      .height(IntrinsicSize.Min)
       .clickable(
         interactionSource = interactionSource,
         indication = null,
         enabled = enabled,
+        role = Role.Button,
         onClick = onClick,
       ),
   ) {
-    // Solid darker bottom lip
+    // Solid darker bottom lip matched dynamically to the raised face height
     Box(
       modifier = Modifier
         .fillMaxWidth()
-        .height(height)
-        .align(Alignment.BottomCenter)
+        .fillMaxHeight()
+        .padding(top = lipDepth)
         .clip(RoundedCornerShape(cornerRadius))
         .background(effectiveLip),
     )
 
-    // Raised top button face
+    // Raised top button face that shifts downward cleanly on press
     Surface(
       modifier = Modifier
         .fillMaxWidth()
-        .height(height)
-        .padding(top = topOffset),
+        .padding(bottom = lipDepth)
+        .offset { IntOffset(0, topOffset.roundToPx()) }
+        .defaultMinSize(minHeight = height),
       shape = RoundedCornerShape(cornerRadius),
       color = effectiveFill,
       contentColor = if (enabled) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -172,12 +140,181 @@ fun TactileButton(
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .padding(horizontal = 16.dp),
+          .padding(horizontal = 16.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically,
         content = content,
       )
     }
+  }
+}
+
+/**
+ * Shared tactile option card used by both lesson Practice Checks and Unit Mastery Checks.
+ */
+@Composable
+fun TactileOptionCard(
+  letter: String,
+  optionText: String,
+  isChosen: Boolean,
+  isCorrectOption: Boolean,
+  hasChecked: Boolean,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+) {
+  val marain = LocalMarainColors.current
+  val interaction = remember { MutableInteractionSource() }
+  val isPressed by interaction.collectIsPressedAsState()
+
+  val borderColor = when {
+    hasChecked && isCorrectOption -> marain.correctAccent
+    hasChecked && isChosen && !isCorrectOption -> marain.wrongAccent
+    isChosen -> MaterialTheme.colorScheme.primary
+    else -> marain.cardBorder
+  }
+  val lipColor = when {
+    hasChecked && isCorrectOption -> marain.correctAccent
+    hasChecked && isChosen && !isCorrectOption -> marain.wrongAccent
+    isChosen -> MaterialTheme.colorScheme.primary
+    else -> marain.neutralLip
+  }
+  val faceColor = when {
+    hasChecked && isCorrectOption -> marain.correctContainer
+    hasChecked && isChosen && !isCorrectOption -> marain.wrongContainer
+    isChosen -> MaterialTheme.colorScheme.primaryContainer
+    else -> MaterialTheme.colorScheme.surface
+  }
+
+  val isFlattened = isChosen || isPressed || (hasChecked && isCorrectOption)
+  val lipDepth by animateDpAsState(
+    targetValue = if (isFlattened) 1.dp else 4.dp,
+    animationSpec = tween(durationMillis = 80),
+    label = "optionLip",
+  )
+
+  Box(
+    modifier = modifier
+      .fillMaxWidth()
+      .padding(top = 4.dp - lipDepth)
+      .clip(RoundedCornerShape(14.dp))
+      .background(lipColor)
+      .padding(bottom = lipDepth)
+      .selectable(
+        selected = isChosen,
+        enabled = !hasChecked,
+        role = Role.RadioButton,
+        interactionSource = interaction,
+        indication = null,
+        onClick = onClick,
+      ),
+  ) {
+    Surface(
+      modifier = Modifier.fillMaxWidth(),
+      shape = RoundedCornerShape(14.dp),
+      color = faceColor,
+      border = BorderStroke(
+        width = if (isChosen || (hasChecked && isCorrectOption)) 1.8.dp else 1.5.dp,
+        color = borderColor,
+      ),
+    ) {
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 15.dp, vertical = 15.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(13.dp),
+      ) {
+        Surface(
+          modifier = Modifier.defaultMinSize(minWidth = 28.dp, minHeight = 28.dp),
+          shape = RoundedCornerShape(7.dp),
+          color = when {
+            hasChecked && isCorrectOption -> marain.correctAccent
+            hasChecked && isChosen && !isCorrectOption -> marain.wrongAccent
+            isChosen -> MaterialTheme.colorScheme.primary
+            else -> Color.Transparent
+          },
+          border = if (!isChosen && !(hasChecked && isCorrectOption)) {
+            BorderStroke(1.dp, marain.cardBorder)
+          } else {
+            null
+          },
+        ) {
+          Box(
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text(
+              text = letter,
+              style = MaterialTheme.typography.labelMedium,
+              fontWeight = FontWeight.Bold,
+              color = when {
+                hasChecked && isCorrectOption -> marain.onCorrectAccent
+                hasChecked && isChosen && !isCorrectOption -> marain.onWrongAccent
+                isChosen -> MaterialTheme.colorScheme.onPrimary
+                else -> MaterialTheme.colorScheme.onSurfaceVariant
+              },
+            )
+          }
+        }
+
+        Text(
+          text = rememberMarkdown(optionText),
+          style = MaterialTheme.typography.bodyLarge,
+          color = MaterialTheme.colorScheme.onSurface,
+          modifier = Modifier.weight(1f),
+        )
+
+        if (hasChecked && isCorrectOption) {
+          Icon(
+            imageVector = Icons.Rounded.CheckCircle,
+            contentDescription = "Correct",
+            tint = marain.correctAccent,
+            modifier = Modifier.size(20.dp),
+          )
+        } else if (hasChecked && isChosen && !isCorrectOption) {
+          Icon(
+            imageVector = Icons.Rounded.Cancel,
+            contentDescription = "Incorrect",
+            tint = marain.wrongAccent,
+            modifier = Modifier.size(20.dp),
+          )
+        }
+      }
+    }
+  }
+}
+
+/**
+ * Shared 3-column result metric cell used by quiz and mastery check summary screens.
+ */
+@Composable
+fun ResultMetricCell(
+  value: String,
+  label: String,
+  valueColor: Color,
+  modifier: Modifier = Modifier,
+) {
+  val marain = LocalMarainColors.current
+  Column(
+    modifier = modifier.padding(horizontal = 6.dp),
+    horizontalAlignment = Alignment.CenterHorizontally,
+    verticalArrangement = Arrangement.spacedBy(3.dp),
+  ) {
+    Text(
+      text = value,
+      style = MaterialTheme.typography.titleLarge,
+      fontWeight = FontWeight.ExtraBold,
+      color = valueColor,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
+    Text(
+      text = label,
+      style = MaterialTheme.typography.labelSmall,
+      color = marain.inkMuted,
+      maxLines = 1,
+      overflow = TextOverflow.Ellipsis,
+    )
   }
 }
 
@@ -219,8 +356,8 @@ fun ReadingAppearanceControls(
   selectedFontScale: FontScaleOption,
   onSelectTheme: (ReadingTheme) -> Unit,
   onSelectFontScale: (FontScaleOption) -> Unit,
-  showPreviewText: Boolean = true,
   modifier: Modifier = Modifier,
+  showPreviewText: Boolean = true,
 ) {
   val marain = LocalMarainColors.current
   Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -231,7 +368,9 @@ fun ReadingAppearanceControls(
         color = marain.inkMuted,
       )
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+          .fillMaxWidth()
+          .selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         ReadingTheme.entries.forEach { theme ->
@@ -250,7 +389,11 @@ fun ReadingAppearanceControls(
             modifier = Modifier
               .weight(1f)
               .clip(RoundedCornerShape(12.dp))
-              .clickable { onSelectTheme(theme) },
+              .selectable(
+                selected = isSelected,
+                role = Role.RadioButton,
+                onClick = { onSelectTheme(theme) },
+              ),
             shape = RoundedCornerShape(12.dp),
             color = swatchBg,
             border = BorderStroke(
@@ -259,23 +402,26 @@ fun ReadingAppearanceControls(
             ),
           ) {
             Column(
-              modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp),
+              modifier = Modifier
+                .defaultMinSize(minHeight = 48.dp)
+                .padding(vertical = 12.dp, horizontal = 8.dp),
               horizontalAlignment = Alignment.CenterHorizontally,
               verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               Box(
                 modifier = Modifier
-                  .size(22.dp)
+                  .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
                   .clip(CircleShape)
                   .background(
                     if (isSelected) MaterialTheme.colorScheme.primary else swatchInk.copy(alpha = 0.12f),
-                  ),
+                  )
+                  .padding(horizontal = 4.dp, vertical = 2.dp),
                 contentAlignment = Alignment.Center,
               ) {
                 if (isSelected) {
                   Icon(
                     imageVector = Icons.Rounded.Check,
-                    contentDescription = "Selected",
+                    contentDescription = null,
                     tint = MaterialTheme.colorScheme.onPrimary,
                     modifier = Modifier.size(14.dp),
                   )
@@ -292,6 +438,7 @@ fun ReadingAppearanceControls(
                 style = MaterialTheme.typography.labelMedium,
                 color = swatchInk,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
               )
             }
           }
@@ -313,6 +460,7 @@ fun ReadingAppearanceControls(
         Row(
           modifier = Modifier
             .fillMaxWidth()
+            .selectableGroup()
             .padding(4.dp),
           horizontalArrangement = Arrangement.spacedBy(4.dp),
         ) {
@@ -321,14 +469,19 @@ fun ReadingAppearanceControls(
             Surface(
               modifier = Modifier
                 .weight(1f)
+                .heightIn(min = 48.dp)
                 .clip(RoundedCornerShape(9.dp))
-                .clickable { onSelectFontScale(option) },
+                .selectable(
+                  selected = isSelected,
+                  role = Role.RadioButton,
+                  onClick = { onSelectFontScale(option) },
+                ),
               shape = RoundedCornerShape(9.dp),
               color = if (isSelected) MaterialTheme.colorScheme.surface else Color.Transparent,
               border = if (isSelected) BorderStroke(1.dp, marain.cardBorder) else null,
             ) {
               Box(
-                modifier = Modifier.padding(vertical = 9.dp),
+                modifier = Modifier.padding(horizontal = 6.dp, vertical = 10.dp),
                 contentAlignment = Alignment.Center,
               ) {
                 Text(
@@ -336,6 +489,8 @@ fun ReadingAppearanceControls(
                   style = MaterialTheme.typography.labelMedium,
                   fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
                   color = if (isSelected) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
                 )
               }
             }
@@ -396,6 +551,7 @@ fun GlossaryTermBottomSheet(
     Column(
       modifier = Modifier
         .fillMaxWidth()
+        .verticalScroll(rememberScrollState())
         .padding(horizontal = 22.dp)
         .padding(bottom = 32.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -506,6 +662,7 @@ fun ReadingAppearanceBottomSheet(
     Column(
       modifier = Modifier
         .fillMaxWidth()
+        .verticalScroll(rememberScrollState())
         .padding(horizontal = 22.dp)
         .padding(bottom = 32.dp),
       verticalArrangement = Arrangement.spacedBy(14.dp),

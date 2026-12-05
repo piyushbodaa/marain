@@ -220,7 +220,7 @@ export const MODULE_7: CurriculumModule = {
           body: 'Whenever something breaks in an app you are building with AI, follow this exact 3-step recipe:\n\n1. **Reproduce & Notice**: Write down the exact tap that broke it (*"When I leave the Amount box blank and tap Split, the total turns into `NaN`"*).\n2. **Grab the Exact Clue**: Copy the exact red error message (removing any tokens/secrets if present) plus a screenshot if the layout looks strange.\n3. **Ask AI to Diagnose FIRST, Patch SECOND**: Paste the error and say: *"Here is what I tapped and the exact error. First explain in 2 simple sentences why this happened, then apply the smallest possible fix without changing unrelated features."*',
           callout: {
             type: 'tip',
-            title: 'Quick phone exercise: spot the bug from the clue',
+            title: 'Quick 10-second exercise: spot the bug from the clue',
             body: 'If your console says `TypeError: Cannot read properties of null at app.js:42` right when you tap Submit, you already know where to look—line 42 of `app.js` is referencing an HTML element ID that does not match!'
           }
         },

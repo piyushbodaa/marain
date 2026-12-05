@@ -169,8 +169,22 @@ export const MissionChecklist: React.FC<MissionChecklistProps> = ({
   const allDone = steps.length > 0 && doneCount === steps.length;
   const alreadyCompleted = completedLabs.includes(labId);
   const awardedRef = useRef(false);
+  const prevAlreadyCompletedRef = useRef(alreadyCompleted);
 
   useEffect(() => {
+    const wasCompleted = prevAlreadyCompletedRef.current;
+    prevAlreadyCompletedRef.current = alreadyCompleted;
+
+    if (!alreadyCompleted && !allDone) {
+      awardedRef.current = false;
+    } else if (wasCompleted && !alreadyCompleted && allDone) {
+      // Progress was just reset while all local steps are still checked:
+      // keep awardedRef locked for this tick so we don't immediately undo the user's reset;
+      // the learner can re-claim via button or reset/re-complete the missions.
+      awardedRef.current = true;
+      return;
+    }
+
     if (allDone && !alreadyCompleted && !awardedRef.current) {
       awardedRef.current = true;
       onCompleteLab(labId, xpReward);
@@ -185,18 +199,32 @@ export const MissionChecklist: React.FC<MissionChecklistProps> = ({
         <div className="flex items-center gap-2">
           <Trophy
             className={`h-4 w-4 ${
-              allDone || alreadyCompleted
-                ? 'text-emerald-500'
-                : 'text-amber-500'
+              alreadyCompleted ? 'text-emerald-500' : 'text-amber-500'
             }`}
           />
           <h2 className="text-sm font-bold text-slate-900 dark:text-white">{title}</h2>
         </div>
-        <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
-          {allDone || alreadyCompleted
-            ? `All missions complete! +${xpReward} XP earned`
-            : `${doneCount} / ${steps.length} complete • Earn +${xpReward} XP`}
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            {alreadyCompleted
+              ? `All missions complete! +${xpReward} XP earned`
+              : allDone
+                ? `All ${steps.length} missions checked • Ready to earn +${xpReward} XP`
+                : `${doneCount} / ${steps.length} complete • Earn +${xpReward} XP`}
+          </span>
+          {allDone && !alreadyCompleted && (
+            <button
+              type="button"
+              onClick={() => {
+                awardedRef.current = true;
+                onCompleteLab(labId, xpReward);
+              }}
+              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-500"
+            >
+              Claim +{xpReward} XP
+            </button>
+          )}
+        </div>
       </div>
 
       <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">

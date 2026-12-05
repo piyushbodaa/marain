@@ -38,7 +38,7 @@ export const MODULE_2: CurriculumModule = {
           body: 'Not all characters cost the same number of tokens. Punctuation, blank spaces, and leading spaces often attach right onto the start of a word token. Meanwhile, emojis, complex code symbols, and non-English scripts (like Hindi, Tamil, Arabic, or Japanese) frequently split into 2 to 4 tokens per word or symbol.\n\nThat means two messages that look the same length on screen can use very different token counts under the hood.',
           callout: {
             type: 'tip',
-            title: 'Quick mental check: estimate tokens on your phone',
+            title: 'Quick mental check: estimate tokens in your head',
             body: 'Picture four inputs side by side: `"coffee"` is **1 token**, `"unbelievable"` splits into **3 tokens** (`un` + `believ` + `able`), a single emoji like `🚀` can take **2–3 tokens**, and a 75-word text message lands right around **100 tokens**.'
           }
         },

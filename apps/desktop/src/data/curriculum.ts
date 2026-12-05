@@ -4,10 +4,11 @@ import type {
   CurriculumData,
   CurriculumModule,
   GlossaryTerm,
-  LabMetadata,
+  LabInfo,
 } from '../types/curriculum';
+import type { LabId } from '../types/ipc';
 
-export const CURRICULUM: CurriculumData = rawCurriculum as CurriculumData;
+export const CURRICULUM: CurriculumData = rawCurriculum as unknown as CurriculumData;
 
 export function getAllChapters(): Chapter[] {
   return CURRICULUM.modules.flatMap((mod) => mod.chapters);
@@ -77,6 +78,6 @@ export function getGlossaryTermById(termId: string): GlossaryTerm | undefined {
   return CURRICULUM.glossary.find((g) => g.id === termId);
 }
 
-export function getLabMetadataById(labId: string): LabMetadata | undefined {
+export function getLabMetadataById(labId: LabId | string): LabInfo | undefined {
   return CURRICULUM.labs.find((l) => l.id === labId);
 }

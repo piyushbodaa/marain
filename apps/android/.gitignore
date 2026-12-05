@@ -10,6 +10,12 @@
 .kotlin
 *.jks
 *.keystore
+*.apk
+*.aab
+*.pem
+*.p12
+.env
+.env.*
 keystore.properties
 play-service-account.json
 *service-account*.json

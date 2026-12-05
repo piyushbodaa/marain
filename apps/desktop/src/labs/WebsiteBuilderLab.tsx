@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  AlertTriangle,
   BookOpen,
   Check,
   Code2,
@@ -15,9 +16,12 @@ import {
   Undo2,
   Wand2,
 } from 'lucide-react';
+import { getLabMetadataById } from '../data/curriculum';
 import type { LabProps } from './types';
 import {
   buildProviderCallRequest,
+  escapeInlineScript,
+  escapeInlineStyle,
   exportProject,
   isByokReady,
   openPath,
@@ -46,6 +50,13 @@ interface GeneratedSite {
   css: string;
   js: string;
   sourceLabel: string;
+  isByok?: boolean;
+}
+
+interface SiteSnapshot {
+  config: WebsiteConfig;
+  site: GeneratedSite;
+  editHistory: string[];
 }
 
 const GOAL_PRESETS: Record<
@@ -163,7 +174,100 @@ function escapeHtml(text: string): string {
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function stripMarkdownFences(raw: string): string {
+  const trimmed = raw.trim();
+  const fenced = trimmed.match(/^```(?:json|JSON)?\s*\r?\n([\s\S]*?)\r?\n?```$/);
+  if (fenced) {
+    return fenced[1].trim();
+  }
+  return trimmed.replace(/```(?:json|JSON)?\s*/g, '').replace(/```/g, '').trim();
+}
+
+function extractBalancedJsonObject(raw: string): string | null {
+  let start = -1;
+  let depth = 0;
+  let inString = false;
+  let escaped = false;
+
+  for (let i = 0; i < raw.length; i += 1) {
+    const ch = raw[i];
+    if (inString) {
+      if (escaped) {
+        escaped = false;
+      } else if (ch === '\\') {
+        escaped = true;
+      } else if (ch === '"') {
+        inString = false;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inString = true;
+      continue;
+    }
+
+    if (ch === '{') {
+      if (depth === 0) start = i;
+      depth += 1;
+    } else if (ch === '}') {
+      if (depth > 0) {
+        depth -= 1;
+        if (depth === 0 && start !== -1) {
+          return raw.slice(start, i + 1);
+        }
+      }
+    }
+  }
+  return null;
+}
+
+function parseGeneratedSiteJson(
+  rawText: string
+): { html: string; css: string; js: string } | null {
+  const cleaned = stripMarkdownFences(rawText);
+  const candidates: string[] = [cleaned];
+  const balanced = extractBalancedJsonObject(cleaned);
+  if (balanced && balanced !== cleaned) {
+    candidates.push(balanced);
+  }
+
+  for (const candidate of candidates) {
+    try {
+      const parsed: unknown = JSON.parse(candidate);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const obj = parsed as Record<string, unknown>;
+        if (
+          typeof obj.html === 'string' &&
+          obj.html.trim().length > 0 &&
+          typeof obj.css === 'string'
+        ) {
+          return {
+            html: obj.html,
+            css: obj.css,
+            js: typeof obj.js === 'string' ? obj.js : '// Ready for interactive scripts',
+          };
+        }
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
+function pickFirstAvailableTarget(sections: SectionId[], preferredOrder: SectionId[]): string {
+  for (const sec of preferredOrder) {
+    if (sections.includes(sec)) {
+      if (sec === 'features') return '#highlights';
+      return `#${sec}`;
+    }
+  }
+  return '#top';
 }
 
 function generateSiteCode(cfg: WebsiteConfig): GeneratedSite {
@@ -172,6 +276,15 @@ function generateSiteCode(cfg: WebsiteConfig): GeneratedSite {
   const radius = cfg.pillButtons ? '999px' : '12px';
   const safeBrand = escapeHtml(cfg.brandName.trim() || 'My First Website');
   const safeTagline = escapeHtml(cfg.tagline.trim() || 'Crafted with AI and ready for the web.');
+
+  const heroCtaTarget = pickFirstAvailableTarget(cfg.sections, [
+    'contact',
+    'pricing',
+    'features',
+    'about',
+    'faq',
+  ]);
+  const pricingCtaTarget = pickFirstAvailableTarget(cfg.sections, ['contact', 'faq', 'about']);
 
   const featureItems =
     cfg.goal === 'cafe'
@@ -208,14 +321,15 @@ function generateSiteCode(cfg: WebsiteConfig): GeneratedSite {
   <title>${safeBrand}</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body id="top">
   <header class="navbar">
     <div class="container nav-inner">
-      <a href="#" class="brand">${safeBrand}</a>
+      <a href="#top" class="brand">${safeBrand}</a>
       <nav class="nav-links">
         ${cfg.sections.includes('about') ? '<a href="#about">About</a>' : ''}
         ${cfg.sections.includes('features') ? '<a href="#highlights">Highlights</a>' : ''}
         ${cfg.sections.includes('pricing') ? '<a href="#pricing">Pricing</a>' : ''}
+        ${cfg.sections.includes('faq') ? '<a href="#faq">FAQ</a>' : ''}
         ${cfg.sections.includes('contact') ? '<a href="#contact" class="btn btn-sm">Say Hello</a>' : ''}
       </nav>
     </div>
@@ -233,7 +347,7 @@ function generateSiteCode(cfg: WebsiteConfig): GeneratedSite {
       <h1>${safeBrand}</h1>
       <p class="lead">${safeTagline}</p>
       <div class="cta-row">
-        <a href="#${cfg.sections.includes('contact') ? 'contact' : 'highlights'}" class="btn btn-primary">Get Started</a>
+        <a href="${heroCtaTarget}" class="btn btn-primary">Get Started</a>
         <button id="theme-peek-btn" type="button" class="btn btn-outline">Preview Accent Spark</button>
       </div>
     </section>`);
@@ -272,19 +386,19 @@ function generateSiteCode(cfg: WebsiteConfig): GeneratedSite {
           <span class="tag">Starter</span>
           <div class="price">$9</div>
           <p>Perfect for trying things out with zero commitment.</p>
-          <a href="#contact" class="btn btn-outline">Choose Starter</a>
+          <a href="${pricingCtaTarget}" class="btn btn-outline">Choose Starter</a>
         </div>
         <div class="card featured-card">
           <span class="tag">Most Popular</span>
           <div class="price">$24</div>
           <p>Everything you need plus priority support and bonus extras.</p>
-          <a href="#contact" class="btn btn-primary">Choose Popular</a>
+          <a href="${pricingCtaTarget}" class="btn btn-primary">Choose Popular</a>
         </div>
         <div class="card">
           <span class="tag">Team</span>
           <div class="price">$59</div>
           <p>Bring your friends or team along with shared seats.</p>
-          <a href="#contact" class="btn btn-outline">Choose Team</a>
+          <a href="${pricingCtaTarget}" class="btn btn-outline">Choose Team</a>
         </div>
       </div>
     </section>`);
@@ -326,7 +440,7 @@ function generateSiteCode(cfg: WebsiteConfig): GeneratedSite {
 
   <footer class="footer">
     <div class="container">
-      <p>© ${new Date().getFullYear()} ${safeBrand} • Built in Zero2AI Studio</p>
+      <p>© ${new Date().getFullYear()} ${safeBrand} • Built in Marain Studio</p>
     </div>
   </footer>
 
@@ -428,7 +542,11 @@ details p { margin-top: 8px; }
   text-align: center; color: var(--muted); font-size: 0.85rem;
 }`;
 
-  const js = `// Interactive touches for ${cfg.brandName.replace(/[\r\n]/g, ' ')}
+  const uniqueAccents = Array.from(
+    new Set([accent, '#059669', '#e11d48', '#d97706', '#2563eb', '#7c3aed'])
+  );
+
+  const js = `// Interactive touches for your generated site
 const form = document.getElementById('contact-form');
 const feedback = document.getElementById('form-feedback');
 
@@ -444,7 +562,7 @@ if (form && feedback) {
 
 const sparkBtn = document.getElementById('theme-peek-btn');
 if (sparkBtn) {
-  const accents = ['${accent}', '#059669', '#e11d48', '#d97706', '#2563eb'];
+  const accents = ${JSON.stringify(uniqueAccents)};
   let idx = 0;
   sparkBtn.addEventListener('click', function () {
     idx = (idx + 1) % accents.length;
@@ -456,14 +574,15 @@ if (sparkBtn) {
     html: htmlParts.join('\n'),
     css,
     js,
-    sourceLabel: 'Zero2AI Instant Studio Generator',
+    sourceLabel: 'Marain Studio Instant Generator',
+    isByok: false,
   };
 }
 
 function buildHowToPublishMd(brandName: string): string {
   return `# How to Put "${brandName}" Online for Free!
 
-Congrats — you just built a real website with **HTML** (structure), **CSS** (style), and **JavaScript** (interactivity)!
+Congrats — you just built a real website with **HTML** (structure), **CSS** (style), and **JavaScript** (interactivity) in **Marain Studio**!
 
 ## 1. Preview on Your Computer Right Now
 Double-click \`index.html\` inside this folder. It opens straight in Chrome, Firefox, or Brave — no server needed!
@@ -502,12 +621,144 @@ const PLAIN_ENGLISH_GUIDES: Record<'html' | 'css' | 'js', Array<{ tag: string; m
 
 const ACCENT_CYCLE = ['#059669', '#e11d48', '#7c3aed', '#d97706', '#0284c7'];
 
+function computeTemplateIteration(
+  current: WebsiteConfig,
+  trimmed: string
+): { next: WebsiteConfig; notes: string[]; changed: boolean; alreadySatisfiedMessage?: string } {
+  const lower = trimmed.toLowerCase();
+  const next: WebsiteConfig = { ...current, sections: [...current.sections] };
+  const notes: string[] = [];
+  const alreadyNotes: string[] = [];
+  let matchedDirective = false;
+
+  const hasNegationFor = (keywordRe: RegExp): boolean => {
+    const pattern = new RegExp(
+      `\\b(?:remove|hide|delete|drop|without|no|disable)\\s+(?:the\\s+)?(?:[a-z]+\\s+){0,2}(?:${keywordRe.source})`,
+      'i'
+    );
+    return pattern.test(lower);
+  };
+
+  const sectionRules: Array<{ id: SectionId; re: RegExp; label: string }> = [
+    { id: 'pricing', re: /pricing(?:\s+cards?)?/, label: 'Pricing Cards' },
+    { id: 'contact', re: /contact(?:\s+form)?/, label: 'Contact Form' },
+    { id: 'faq', re: /faq(?:\s+accordion)?|questions/, label: 'FAQ Accordion' },
+    { id: 'about', re: /about(?:\s+section)?|story/, label: 'About / Story' },
+    { id: 'features', re: /highlights?|features?|menu/, label: 'Highlights' },
+  ];
+
+  for (const rule of sectionRules) {
+    if (rule.re.test(lower)) {
+      matchedDirective = true;
+      const shouldRemove = hasNegationFor(rule.re);
+      const exists = next.sections.includes(rule.id);
+      if (shouldRemove) {
+        if (exists) {
+          const filtered = next.sections.filter((s) => s !== rule.id);
+          next.sections = filtered.length > 0 ? filtered : ['hero'];
+          notes.push(`Removed ${rule.label} section`);
+        } else {
+          alreadyNotes.push(`${rule.label} is already hidden`);
+        }
+      } else if (!exists) {
+        next.sections.push(rule.id);
+        notes.push(`Added ${rule.label} section`);
+      } else {
+        alreadyNotes.push(`${rule.label} is already included`);
+      }
+    }
+  }
+
+  if (/\bpill\b/.test(lower)) {
+    matchedDirective = true;
+    const disablePill = /\b(no|remove|disable|not|without)\s+(?:more\s+)?pill/.test(lower);
+    const targetPill = !disablePill;
+    if (next.pillButtons !== targetPill) {
+      next.pillButtons = targetPill;
+      notes.push(
+        targetPill
+          ? 'Updated all buttons to pill-shaped (999px radius)'
+          : 'Restored rounded-rectangle buttons (12px radius)'
+      );
+    } else {
+      alreadyNotes.push(targetPill ? 'Buttons are already pill-shaped' : 'Buttons are already rounded-rectangle');
+    }
+  } else if (/\b(square|sharp|rounded)\s+buttons?\b/.test(lower)) {
+    matchedDirective = true;
+    if (next.pillButtons) {
+      next.pillButtons = false;
+      notes.push('Restored rounded-rectangle buttons (12px radius)');
+    } else {
+      alreadyNotes.push('Buttons are already rounded-rectangle');
+    }
+  }
+
+  if (/\b(accent|color)\b/.test(lower)) {
+    matchedDirective = true;
+    const currentAccent = next.accentOverride || VIBES[next.vibe].accent;
+    const currentIdx = ACCENT_CYCLE.indexOf(currentAccent);
+    const nextColor = ACCENT_CYCLE[(currentIdx + 1) % ACCENT_CYCLE.length];
+    next.accentOverride = nextColor;
+    notes.push(`Switched accent color variable to ${nextColor}`);
+  }
+
+  if (/\b(dark|light)\s*(mode|theme|vibe)?\b/.test(lower)) {
+    matchedDirective = true;
+    const wantsLight =
+      /\blight\b/.test(lower) || /\b(no|remove|disable|exit|off)\s+dark\b/.test(lower);
+    const wantsToggle = /\btoggle\b/.test(lower) && /\bdark\b/.test(lower);
+
+    let targetVibe: VibeId;
+    if (wantsToggle) {
+      targetVibe = next.vibe === 'sleek-dark' ? 'modern-light' : 'sleek-dark';
+    } else if (wantsLight) {
+      targetVibe = 'modern-light';
+    } else {
+      targetVibe = 'sleek-dark';
+    }
+
+    if (next.vibe !== targetVibe) {
+      next.vibe = targetVibe;
+      notes.push(`Switched theme vibe to ${VIBES[targetVibe].label}`);
+    } else {
+      alreadyNotes.push(`Theme is already ${VIBES[targetVibe].label}`);
+    }
+  }
+
+  if (!matchedDirective) {
+    const banner = trimmed.length > 80 ? `${trimmed.slice(0, 80)}...` : trimmed;
+    if (next.customBannerNote !== banner) {
+      next.customBannerNote = banner;
+      notes.push(`Applied custom announcement banner: "${banner}"`);
+    } else {
+      alreadyNotes.push('That announcement banner is already displayed');
+    }
+  }
+
+  if (notes.length === 0) {
+    return {
+      next: current,
+      notes: [],
+      changed: false,
+      alreadySatisfiedMessage:
+        alreadyNotes.length > 0
+          ? `${alreadyNotes.join('; ')} — no changes needed!`
+          : 'No changes needed.',
+    };
+  }
+
+  return { next, notes, changed: true };
+}
+
 export const WebsiteBuilderLab: React.FC<LabProps> = ({
   onCompleteLab,
   completedLabs,
   apiConfig,
   onOpenSettings,
 }) => {
+  const labMeta = getLabMetadataById('website-builder');
+  const xpReward = labMeta?.xpReward ?? 100;
+
   const [config, setConfig] = useState<WebsiteConfig>({
     goal: 'cafe',
     brandName: GOAL_PRESETS.cafe.brandName,
@@ -532,11 +783,12 @@ export const WebsiteBuilderLab: React.FC<LabProps> = ({
     })
   );
 
-  const [previousConfigs, setPreviousConfigs] = useState<WebsiteConfig[]>([]);
+  const [previousSnapshots, setPreviousSnapshots] = useState<SiteSnapshot[]>([]);
   const [editHistory, setEditHistory] = useState<string[]>([]);
   const [iterateInput, setIterateInput] = useState<string>('');
   const [isGenerating, setIsGenerating] = useState<boolean>(false);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
+  const [generationAlert, setGenerationAlert] = useState<string | null>(null);
 
   const [viewMode, setViewMode] = useState<'preview' | 'code'>('preview');
   const [viewport, setViewport] = useState<'desktop' | 'mobile'>('desktop');
@@ -546,6 +798,7 @@ export const WebsiteBuilderLab: React.FC<LabProps> = ({
   const [showPromptComparison, setShowPromptComparison] = useState<boolean>(true);
 
   const [exportPath, setExportPath] = useState<string | null>(null);
+  const [exportSimulated, setExportSimulated] = useState<boolean>(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
@@ -554,6 +807,21 @@ export const WebsiteBuilderLab: React.FC<LabProps> = ({
   const [didIterate, setDidIterate] = useState<boolean>(false);
   const [didInspectCode, setDidInspectCode] = useState<boolean>(false);
   const [didExport, setDidExport] = useState<boolean>(false);
+
+  // Lifecycle & async cancellation refs
+  const mountedRef = useRef<boolean>(true);
+  const generateReqIdRef = useRef<number>(0);
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const assembledPrompt = useMemo(() => {
     const sectionNames = config.sections.map((s) => SECTION_LABELS[s]).join(', ');
@@ -565,18 +833,38 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
   }, [config]);
 
   const previewSrcDoc = useMemo(() => {
-    return site.html
-      .replace(
-        /<link[^>]*href=["']styles\.css["'][^>]*>/i,
-        `<style>\n${site.css}\n</style>`
-      )
-      .replace(
-        /<script[^>]*src=["']script\.js["'][^>]*>\s*<\/script>/i,
-        `<script>\n${site.js}\n</script>`
-      );
+    let doc = site.html;
+
+    if (site.css.trim()) {
+      const safeCss = escapeInlineStyle(site.css);
+      const styleLinkRe = /<link[^>]*href=["'](?:\.\/)?styles\.css["'][^>]*>/i;
+      if (styleLinkRe.test(doc)) {
+        doc = doc.replace(styleLinkRe, () => `<style>\n${safeCss}\n</style>`);
+      } else if (/<\/head>/i.test(doc)) {
+        doc = doc.replace(/<\/head>/i, () => `<style>\n${safeCss}\n</style>\n</head>`);
+      } else {
+        doc = `<style>\n${safeCss}\n</style>\n${doc}`;
+      }
+    }
+
+    if (site.js.trim()) {
+      const safeJs = escapeInlineScript(site.js);
+      const scriptTagRe = /<script[^>]*src=["'](?:\.\/)?script\.js["'][^>]*>\s*<\/script>/i;
+      if (scriptTagRe.test(doc)) {
+        doc = doc.replace(scriptTagRe, () => `<script>\n${safeJs}\n</script>`);
+      } else if (/<\/body>/i.test(doc)) {
+        doc = doc.replace(/<\/body>/i, () => `<script>\n${safeJs}\n</script>\n</body>`);
+      } else {
+        doc = `${doc}\n<script>\n${safeJs}\n</script>`;
+      }
+    }
+
+    return doc;
   }, [site]);
 
   const handlePickGoal = (goal: GoalId) => {
+    generateReqIdRef.current += 1;
+    setIsGenerating(false);
     const preset = GOAL_PRESETS[goal];
     const next: WebsiteConfig = {
       ...config,
@@ -585,11 +873,16 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
       tagline: preset.tagline,
       vibe: preset.vibe,
       sections: [...preset.sections],
+      pillButtons: false,
       accentOverride: null,
       customBannerNote: null,
     };
     setConfig(next);
     setSite(generateSiteCode(next));
+    setPreviousSnapshots([]);
+    setEditHistory([]);
+    setStatusMessage(null);
+    setGenerationAlert(null);
   };
 
   const toggleSection = (sec: SectionId) => {
@@ -603,114 +896,159 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
   };
 
   const handleGenerateWebsite = async () => {
+    const reqId = generateReqIdRef.current + 1;
+    generateReqIdRef.current = reqId;
     setIsGenerating(true);
     setStatusMessage(null);
+    setGenerationAlert(null);
     setDidGenerate(true);
 
+    const snapshotBefore: SiteSnapshot = {
+      config: { ...config, sections: [...config.sections] },
+      site,
+      editHistory: [...editHistory],
+    };
     const localSite = generateSiteCode(config);
 
     if (isByokReady(apiConfig)) {
       const req = buildProviderCallRequest(
         apiConfig,
-        `${assembledPrompt}\n\nReturn ONLY a JSON object with keys "html", "css", and "js" (no markdown fences). Keep it clean and self-contained.`,
+        `${assembledPrompt}\n\nReturn ONLY a JSON object with keys "html", "css", and "js" (no markdown fences). Link styles.css and script.js from index.html. Keep it clean and self-contained.`,
         'You are an expert front-end teacher building clean static HTML/CSS/JS websites.'
       );
       const res = await testProviderCall(req);
+      if (!mountedRef.current || generateReqIdRef.current !== reqId) return;
+
       if (res.ok && res.text) {
-        try {
-          const jsonMatch = res.text.match(/\{[\s\S]*\}/);
-          if (jsonMatch) {
-            const parsed = JSON.parse(jsonMatch[0]) as {
-              html?: string;
-              css?: string;
-              js?: string;
-            };
-            if (parsed.html && parsed.css) {
-              setSite({
-                html: parsed.html,
-                css: parsed.css,
-                js: parsed.js || '// Ready for interactive scripts',
-                sourceLabel: `Generated Live by ${apiConfig.provider.toUpperCase()} (${apiConfig.model || 'default'})`,
-              });
-              setStatusMessage(`Generated fresh website via live ${apiConfig.provider.toUpperCase()} API!`);
-              setIsGenerating(false);
-              return;
-            }
-          }
-        } catch {
-          // Graceful fallback below
+        const parsed = parseGeneratedSiteJson(res.text);
+        if (parsed) {
+          setPreviousSnapshots((prev) => [snapshotBefore, ...prev.slice(0, 9)]);
+          setSite({
+            ...parsed,
+            sourceLabel: `Generated Live by ${apiConfig.provider.toUpperCase()} (${apiConfig.model || 'default'})`,
+            isByok: true,
+          });
+          setStatusMessage(`Generated fresh website via live ${apiConfig.provider.toUpperCase()} API!`);
+          setIsGenerating(false);
+          return;
         }
+        setGenerationAlert(
+          'Live AI returned unstructured text instead of valid { html, css, js } JSON — fell back to the instant Marain Studio generator.'
+        );
+      } else {
+        setGenerationAlert(
+          `Live ${apiConfig.provider.toUpperCase()} API call failed: ${res.error || 'Unknown error'}. Built your site with the instant studio generator instead.`
+        );
       }
+
+      setPreviousSnapshots((prev) => [snapshotBefore, ...prev.slice(0, 9)]);
       setSite({
         ...localSite,
-        sourceLabel: 'Practice Generator (BYOK fallback — structured JSON unavailable)',
+        sourceLabel: 'Practice Generator (BYOK fallback)',
       });
-      setStatusMessage(
-        'Built your tailored site with the instant studio generator (live AI fallback).'
-      );
+      setStatusMessage('Built your tailored site with the instant studio generator.');
       setIsGenerating(false);
       return;
     }
 
     await new Promise((r) => setTimeout(r, 260));
+    if (!mountedRef.current || generateReqIdRef.current !== reqId) return;
+    setPreviousSnapshots((prev) => [snapshotBefore, ...prev.slice(0, 9)]);
     setSite(localSite);
     setStatusMessage(`Generated fresh "${config.brandName}" website in Practice Mode!`);
     setIsGenerating(false);
   };
 
-  const applyIteration = (instruction: string) => {
+  const applyIteration = async (instruction: string) => {
     const trimmed = instruction.trim();
-    if (!trimmed) return;
-    const lower = trimmed.toLowerCase();
+    if (!trimmed || isGenerating) return;
 
-    setPreviousConfigs((prev) => [config, ...prev.slice(0, 9)]);
-    const next: WebsiteConfig = { ...config, sections: [...config.sections] };
-    let note = '';
+    const snapshotBefore: SiteSnapshot = {
+      config: { ...config, sections: [...config.sections] },
+      site,
+      editHistory: [...editHistory],
+    };
 
-    if (lower.includes('pricing')) {
-      if (!next.sections.includes('pricing')) next.sections.push('pricing');
-      note = 'Added 3-tier Pricing Cards section';
-    } else if (lower.includes('pill')) {
-      next.pillButtons = true;
-      note = 'Updated all buttons to pill-shaped (999px radius)';
-    } else if (lower.includes('contact')) {
-      if (!next.sections.includes('contact')) next.sections.push('contact');
-      note = 'Added interactive Contact Form section';
-    } else if (lower.includes('accent') || lower.includes('color')) {
-      const currentIdx = next.accentOverride
-        ? ACCENT_CYCLE.indexOf(next.accentOverride)
-        : -1;
-      next.accentOverride = ACCENT_CYCLE[(currentIdx + 1) % ACCENT_CYCLE.length];
-      note = `Switched accent color variable to ${next.accentOverride}`;
-    } else if (lower.includes('dark')) {
-      next.vibe = next.vibe === 'sleek-dark' ? 'modern-light' : 'sleek-dark';
-      note = `Switched theme vibe to ${VIBES[next.vibe].label}`;
-    } else if (lower.includes('faq')) {
-      if (!next.sections.includes('faq')) next.sections.push('faq');
-      note = 'Added expandable FAQ Accordion section';
+    // If current site was generated by live BYOK AI, preserve it by iterating via live AI when available
+    if (site.isByok) {
+      if (isByokReady(apiConfig)) {
+        const reqId = generateReqIdRef.current + 1;
+        generateReqIdRef.current = reqId;
+        setIsGenerating(true);
+        setGenerationAlert(null);
+        setStatusMessage(`Asking ${apiConfig.provider.toUpperCase()} to apply your edit...`);
+
+        const req = buildProviderCallRequest(
+          apiConfig,
+          `Update the following static website according to this learner instruction: "${trimmed}".\n\nCurrent index.html:\n${site.html.slice(0, 12000)}\n\nCurrent styles.css:\n${site.css.slice(0, 8000)}\n\nCurrent script.js:\n${site.js.slice(0, 4000)}\n\nReturn ONLY a JSON object with keys "html", "css", and "js" (no markdown fences).`,
+          'You are an expert front-end teacher making minimal, clean website iterations.'
+        );
+        const res = await testProviderCall(req);
+        if (!mountedRef.current || generateReqIdRef.current !== reqId) return;
+        setIsGenerating(false);
+
+        if (res.ok && res.text) {
+          const parsed = parseGeneratedSiteJson(res.text);
+          if (parsed) {
+            const note = `Live AI edit: ${trimmed.slice(0, 64)}`;
+            setPreviousSnapshots((prev) => [snapshotBefore, ...prev.slice(0, 9)]);
+            setSite({
+              ...parsed,
+              sourceLabel: `Iterated Live by ${apiConfig.provider.toUpperCase()} (${apiConfig.model || 'default'})`,
+              isByok: true,
+            });
+            setEditHistory((prev) => [note, ...prev.slice(0, 5)]);
+            setStatusMessage(`AI Iteration Applied: ${note}`);
+            setIterateInput('');
+            setDidIterate(true);
+            return;
+          }
+        }
+
+        setGenerationAlert(
+          `Could not iterate on your live AI site (${res.ok ? 'unstructured response' : res.error || 'request failed'}). Applied template edit instead — click Undo anytime to restore your AI-generated site.`
+        );
+      } else {
+        setGenerationAlert(
+          'Live AI mode is currently off, so this quick edit switched to the local template generator. Click Undo anytime to restore your previous AI-generated site.'
+        );
+      }
     } else {
-      next.customBannerNote = trimmed.length > 80 ? `${trimmed.slice(0, 80)}...` : trimmed;
-      note = `Applied custom update banner: "${next.customBannerNote}"`;
+      setGenerationAlert(null);
     }
 
-    setConfig(next);
-    setSite(generateSiteCode(next));
-    setEditHistory((prev) => [note, ...prev.slice(0, 5)]);
-    setStatusMessage(`AI Iteration Applied: ${note}`);
+    const result = computeTemplateIteration(config, trimmed);
+    if (!result.changed) {
+      setStatusMessage(result.alreadySatisfiedMessage || 'No changes needed.');
+      setIterateInput('');
+      return;
+    }
+
+    const combinedNote = result.notes.join(' + ');
+    setPreviousSnapshots((prev) => [snapshotBefore, ...prev.slice(0, 9)]);
+    setConfig(result.next);
+    setSite(generateSiteCode(result.next));
+    setEditHistory((prev) => [combinedNote, ...prev.slice(0, 5)]);
+    setStatusMessage(`AI Iteration Applied: ${combinedNote}`);
     setIterateInput('');
     setDidIterate(true);
   };
 
   const handleUndo = () => {
-    if (previousConfigs.length === 0) return;
-    const [last, ...rest] = previousConfigs;
-    setPreviousConfigs(rest);
-    setConfig(last);
-    setSite(generateSiteCode(last));
-    setStatusMessage('Undid last AI edit!');
+    if (previousSnapshots.length === 0) return;
+    generateReqIdRef.current += 1;
+    setIsGenerating(false);
+    const [last, ...rest] = previousSnapshots;
+    setPreviousSnapshots(rest);
+    setConfig(last.config);
+    setSite(last.site);
+    setEditHistory(last.editHistory);
+    setGenerationAlert(null);
+    setStatusMessage('Undid last edit and restored previous site snapshot!');
   };
 
   const handleExport = async () => {
+    if (isExporting) return;
     setIsExporting(true);
     setExportError(null);
     const slug = sanitizeFolderName(config.brandName || 'my-first-website');
@@ -720,12 +1058,24 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
       'script.js': site.js,
       'HOW_TO_PUT_ONLINE.md': buildHowToPublishMd(config.brandName),
     });
+    if (!mountedRef.current) return;
     setIsExporting(false);
     if (res.ok) {
       setExportPath(res.path);
+      setExportSimulated(Boolean(res.simulated));
       setDidExport(true);
     } else {
       setExportError(res.error || 'Could not export website files.');
+    }
+  };
+
+  const handleOpenExportFolder = async () => {
+    if (!exportPath) return;
+    setExportError(null);
+    const res = await openPath(exportPath);
+    if (!mountedRef.current) return;
+    if (!res.ok) {
+      setExportError(res.error || 'Could not open exported folder.');
     }
   };
 
@@ -735,7 +1085,14 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
       navigator.clipboard.writeText(content).catch(() => {});
     }
     setCopiedCode(true);
-    setTimeout(() => setCopiedCode(false), 1600);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      if (mountedRef.current) {
+        setCopiedCode(false);
+      }
+    }, 1600);
   };
 
   const missionSteps = [
@@ -767,9 +1124,12 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <LabHeader
         badge="Lab 5 • Website Studio"
-        title="Build Your First Website with AI"
-        subtitle="Turn a clear structured prompt into a real responsive HTML, CSS & JavaScript website, iterate live, and export it to your computer."
-        xpReward={100}
+        title={labMeta?.title ?? 'Website Builder Studio'}
+        subtitle={
+          labMeta?.subtitle ??
+          'Turn a clear structured prompt into a real responsive HTML, CSS & JavaScript website, iterate live, and export it to your computer.'
+        }
+        xpReward={xpReward}
         isCompleted={completedLabs.includes('website-builder')}
         apiConfig={apiConfig}
         onOpenSettings={onOpenSettings}
@@ -779,7 +1139,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
 
       <MissionChecklist
         labId="website-builder"
-        xpReward={100}
+        xpReward={xpReward}
         steps={missionSteps}
         completedLabs={completedLabs}
         onCompleteLab={onCompleteLab}
@@ -798,6 +1158,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               <button
                 key={g}
                 type="button"
+                aria-pressed={config.goal === g}
                 onClick={() => handlePickGoal(g)}
                 className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                   config.goal === g
@@ -856,6 +1217,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
                   <button
                     key={v}
                     type="button"
+                    aria-pressed={config.vibe === v}
                     onClick={() => setConfig((p) => ({ ...p, vibe: v, accentOverride: null }))}
                     className={`flex items-center gap-2 rounded-xl border p-2.5 text-left text-xs font-semibold transition ${
                       config.vibe === v
@@ -886,6 +1248,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
                   <button
                     key={sec}
                     type="button"
+                    aria-pressed={checked}
                     onClick={() => toggleSection(sec)}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                       checked
@@ -911,6 +1274,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               </h2>
               <button
                 type="button"
+                aria-pressed={showPromptComparison}
                 onClick={() => setShowPromptComparison((p) => !p)}
                 className="text-xs font-semibold text-blue-600 hover:underline dark:text-blue-400"
               >
@@ -950,6 +1314,15 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
                 {statusMessage}
               </p>
             )}
+            {generationAlert && (
+              <div
+                role="alert"
+                className="flex items-start gap-2 rounded-xl border border-amber-300 bg-amber-50 p-2.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200"
+              >
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>{generationAlert}</span>
+              </div>
+            )}
           </div>
         </section>
       </div>
@@ -959,7 +1332,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Step 3: Iterate with AI & Inspect Live Preview
+              Step 3: Iterate with AI &amp; Inspect Live Preview
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
               Real builders rarely stop at draft #1 — ask AI for small focused changes one at a time!
@@ -970,6 +1343,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
             <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
               <button
                 type="button"
+                aria-pressed={viewMode === 'preview'}
                 onClick={() => setViewMode('preview')}
                 className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition ${
                   viewMode === 'preview'
@@ -982,6 +1356,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               </button>
               <button
                 type="button"
+                aria-pressed={viewMode === 'code'}
                 onClick={() => {
                   setViewMode('code');
                   setDidInspectCode(true);
@@ -993,7 +1368,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
                 }`}
               >
                 <Code2 className="h-3.5 w-3.5" />
-                Code & Explainer
+                Code &amp; Explainer
               </button>
             </div>
 
@@ -1001,6 +1376,8 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
                 <button
                   type="button"
+                  aria-label="Desktop preview viewport"
+                  aria-pressed={viewport === 'desktop'}
                   onClick={() => setViewport('desktop')}
                   title="Desktop Viewport"
                   className={`rounded-lg p-1.5 ${
@@ -1013,6 +1390,8 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
                 </button>
                 <button
                   type="button"
+                  aria-label="Mobile preview viewport (375px)"
+                  aria-pressed={viewport === 'mobile'}
                   onClick={() => setViewport('mobile')}
                   title="Mobile Viewport (375px)"
                   className={`rounded-lg p-1.5 ${
@@ -1045,13 +1424,14 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               <button
                 key={chip}
                 type="button"
+                disabled={isGenerating}
                 onClick={() => applyIteration(chip)}
-                className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-200 dark:hover:bg-blue-900/50"
+                className="rounded-lg border border-blue-200 bg-white px-2.5 py-1 text-xs font-semibold text-blue-800 hover:bg-blue-100 disabled:opacity-50 dark:border-blue-800 dark:bg-slate-900 dark:text-blue-200 dark:hover:bg-blue-900/50"
               >
                 {chip}
               </button>
             ))}
-            {previousConfigs.length > 0 && (
+            {previousSnapshots.length > 0 && (
               <button
                 type="button"
                 onClick={handleUndo}
@@ -1072,14 +1452,15 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
           >
             <input
               type="text"
+              aria-label="Custom website edit instruction"
               value={iterateInput}
               onChange={(e) => setIterateInput(e.target.value)}
-              placeholder='Ask for any custom tweak (e.g., "Grand opening 20% off this Saturday!" or "Add FAQ")...'
+              placeholder='Ask for any custom tweak (e.g., "Add FAQ and switch to dark mode" or "Grand opening 20% off!")...'
               className="flex-1 rounded-xl border border-blue-200 bg-white px-3 py-2 text-xs text-slate-900 outline-none focus:border-blue-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             <button
               type="submit"
-              disabled={!iterateInput.trim()}
+              disabled={!iterateInput.trim() || isGenerating}
               className="rounded-xl bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-blue-500 disabled:opacity-50"
             >
               Apply Edit
@@ -1131,6 +1512,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
                   <button
                     key={tab}
                     type="button"
+                    aria-pressed={codeTab === tab}
                     onClick={() => setCodeTab(tab)}
                     className={`rounded-xl border px-3 py-1.5 font-mono text-xs font-bold ${
                       codeTab === tab
@@ -1146,6 +1528,7 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               <div className="flex items-center gap-2">
                 <button
                   type="button"
+                  aria-pressed={plainEnglishMode}
                   onClick={() => setPlainEnglishMode((p) => !p)}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold ${
                     plainEnglishMode
@@ -1228,10 +1611,10 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               Export Website to My Computer
             </button>
 
-            {exportPath && (
+            {exportPath && !exportSimulated && (
               <button
                 type="button"
-                onClick={() => openPath(exportPath)}
+                onClick={handleOpenExportFolder}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400 bg-white px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-200"
               >
                 <FolderOpen className="h-4 w-4" />

@@ -1,13 +1,18 @@
 import React from 'react';
-import { Award, Flame, Moon, ShieldCheck, Sparkles, Sun, Zap } from 'lucide-react';
-import type { UserProgress } from '../types/ipc';
-import { getLevelInfo } from '../utils/progress';
+import { Award, Flame, KeyRound, Moon, ShieldCheck, Sparkles, Sun, Zap } from 'lucide-react';
+import type { ApiSettings, UserProgress } from '../types/ipc';
+import {
+  getEffectiveStreakDays,
+  getLevelInfo,
+  isApiConfigByokReady,
+} from '../utils/progress';
 import { InlineMarkdown } from '../utils/RichText';
 
 interface TopBarProps {
   title: string;
   subtitle?: string;
   progress: UserProgress;
+  apiConfig: ApiSettings;
   xpPulseKey: number;
   onToggleTheme: () => void;
   onOpenSettings: () => void;
@@ -17,12 +22,15 @@ export const TopBar: React.FC<TopBarProps> = ({
   title,
   subtitle,
   progress,
+  apiConfig,
   xpPulseKey,
   onToggleTheme,
   onOpenSettings,
 }) => {
   const level = getLevelInfo(progress.xp);
-  const isByok = progress.apiConfig.mode === 'byok';
+  const effectiveStreak = getEffectiveStreakDays(progress);
+  const byokReady = isApiConfigByokReady(apiConfig);
+  const byokMissingKey = apiConfig.mode === 'byok' && !byokReady;
   const isDark = progress.theme === 'dark';
 
   return (
@@ -46,7 +54,7 @@ export const TopBar: React.FC<TopBarProps> = ({
         >
           <Flame className="h-3.5 w-3.5 fill-orange-500 text-orange-500" />
           <span>
-            {progress.streakDays} {progress.streakDays === 1 ? 'day' : 'days'}
+            {effectiveStreak} {effectiveStreak === 1 ? 'day' : 'days'}
           </span>
         </div>
 
@@ -73,16 +81,23 @@ export const TopBar: React.FC<TopBarProps> = ({
           type="button"
           onClick={onOpenSettings}
           className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${
-            isByok
+            byokReady
               ? 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 dark:border-violet-800/70 dark:bg-violet-950/50 dark:text-violet-300 dark:hover:bg-violet-900/60'
-              : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60'
+              : byokMissingKey
+                ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-300 dark:hover:bg-amber-900/60'
+                : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800/70 dark:bg-emerald-950/50 dark:text-emerald-300 dark:hover:bg-emerald-900/60'
           }`}
           title="Configure Practice Mode or Bring Your Own API Key"
         >
-          {isByok ? (
+          {byokReady ? (
             <>
               <Zap className="h-3.5 w-3.5" />
-              <span>BYOK: {progress.apiConfig.provider}</span>
+              <span>BYOK: {apiConfig.provider}</span>
+            </>
+          ) : byokMissingKey ? (
+            <>
+              <KeyRound className="h-3.5 w-3.5" />
+              <span>BYOK: Add Key</span>
             </>
           ) : (
             <>

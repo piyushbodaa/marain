@@ -1,29 +1,36 @@
 package app.marain.learn.ui.screens
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -44,12 +51,17 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -61,16 +73,132 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import app.marain.learn.data.MasteryCheckOutcome
 import app.marain.learn.data.ProgressEngine
+import app.marain.learn.data.UserProgress
 import app.marain.learn.data.model.Chapter
 import app.marain.learn.data.model.Curriculum
 import app.marain.learn.data.model.CurriculumModule
-import app.marain.learn.data.model.MasteryCheck
 import app.marain.learn.data.model.QuizQuestion
+import app.marain.learn.ui.components.ResultMetricCell
 import app.marain.learn.ui.components.TactileButton
+import app.marain.learn.ui.components.TactileOptionCard
 import app.marain.learn.ui.components.rememberMarkdown
 import app.marain.learn.ui.theme.LocalMarainColors
 import app.marain.learn.ui.theme.PlusJakartaSansFontFamily
 import app.marain.learn.ui.theme.editorialUnitPalette
+import kotlinx.serialization.json.Json
+
+private val masteryOutcomeJson = Json {
+  ignoreUnknownKeys = true
+  encodeDefaults = true
+  coerceInputValues = true
+  explicitNulls = false
+}
+
+private data class MasteryCheckedFeedback(
+  val isCorrect: Boolean,
+  val title: String,
+  val explanation: String,
+  val buttonLabel: String,
+)
+
+private val masteryFeedbackSaver: Saver<MasteryCheckedFeedback?, Any> =
+  listSaver<MasteryCheckedFeedback?, Any>(
+  save = { feedback ->
+    if (feedback == null) {
+      emptyList()
+    } else {
+      listOf(
+        feedback.isCorrect,
+        feedback.title,
+        feedback.explanation,
+        feedback.buttonLabel,
+      )
+    }
+  },
+  restore = { list ->
+    if (list.size < 4) {
+      null
+    } else {
+      MasteryCheckedFeedback(
+        isCorrect = list[0] as Boolean,
+        title = list[1] as String,
+        explanation = list[2] as String,
+        buttonLabel = list[3] as String,
+      )
+    }
+  },
+)
+
+private val masteryBooleanListSaver: Saver<SnapshotStateList<Boolean>, Any> = listSaver(
+  save = { it.toList() },
+  restore = { saved -> mutableStateListOf<Boolean>().apply { addAll(saved) } },
+)
+
+private val masteryStringListSaver: Saver<SnapshotStateList<String>, Any> = listSaver(
+  save = { it.toList() },
+  restore = { saved -> mutableStateListOf<String>().apply { addAll(saved) } },
+)
+
+private val masteryOutcomeSaver: Saver<MasteryCheckOutcome?, Any> =
+  listSaver<MasteryCheckOutcome?, Any>(
+  save = { outcome ->
+    if (outcome == null) {
+      emptyList()
+    } else {
+      listOf(
+        outcome.moduleId,
+        outcome.moduleNumber,
+        masteryOutcomeJson.encodeToString(UserProgress.serializer(), outcome.updatedProgress),
+        outcome.passed,
+        outcome.isFirstPass,
+        outcome.isPerfectScore,
+        outcome.correctCount,
+        outcome.totalQuestions,
+        outcome.minCorrectToPass,
+        outcome.accuracyPercent,
+        outcome.passingScorePercent,
+        outcome.xpEarned,
+        outcome.updatedStreakDays,
+        outcome.previousTier.level,
+        outcome.newTier.level,
+        outcome.unlockedNewTier,
+      )
+    }
+  },
+  restore = { list ->
+    if (list.size < 16) {
+      null
+    } else {
+      val progress = runCatching {
+        masteryOutcomeJson.decodeFromString(UserProgress.serializer(), list[2] as String)
+      }.getOrDefault(UserProgress())
+      val prevLevel = list[13] as Int
+      val newLevel = list[14] as Int
+      val prevTier = ProgressEngine.fluencyTiers.firstOrNull { it.level == prevLevel }
+        ?: ProgressEngine.fluencyTiers.first()
+      val newTier = ProgressEngine.fluencyTiers.firstOrNull { it.level == newLevel }
+        ?: ProgressEngine.fluencyTiers.first()
+      MasteryCheckOutcome(
+        moduleId = list[0] as String,
+        moduleNumber = list[1] as Int,
+        updatedProgress = progress,
+        passed = list[3] as Boolean,
+        isFirstPass = list[4] as Boolean,
+        isPerfectScore = list[5] as Boolean,
+        correctCount = list[6] as Int,
+        totalQuestions = list[7] as Int,
+        minCorrectToPass = list[8] as Int,
+        accuracyPercent = list[9] as Int,
+        passingScorePercent = list[10] as Int,
+        xpEarned = list[11] as Int,
+        updatedStreakDays = list[12] as Int,
+        previousTier = prevTier,
+        newTier = newTier,
+        unlockedNewTier = list[15] as Boolean,
+      )
+    }
+  },
+)
 
 @Composable
 fun MasteryCheckScreen(
@@ -81,6 +209,7 @@ fun MasteryCheckScreen(
   onContinueToNextLesson: (String) -> Unit,
   onReviewModule: (String) -> Unit,
   onOpenProgress: () -> Unit,
+  onBackToPath: () -> Unit,
   modifier: Modifier = Modifier,
   initialOutcome: MasteryCheckOutcome? = null,
 ) {
@@ -89,13 +218,22 @@ fun MasteryCheckScreen(
   val masteryCheck = module.masteryCheck
   val questions = masteryCheck?.questions.orEmpty()
 
-  var currentIndex by remember(module.id) { mutableIntStateOf(0) }
-  var selectedOption by remember(module.id) { mutableStateOf<Int?>(null) }
-  var hasChecked by remember(module.id) { mutableStateOf(false) }
-  var correctCount by remember(module.id) { mutableIntStateOf(0) }
-  val resultsPerQuestion = remember(module.id) { mutableStateListOf<Boolean>() }
-  val missedQuestions = remember(module.id) { mutableStateListOf<QuizQuestion>() }
-  var outcome by remember(module.id) { mutableStateOf(initialOutcome) }
+  var currentIndex by rememberSaveable(module.id) { mutableIntStateOf(0) }
+  var selectedOption by rememberSaveable(module.id) { mutableStateOf<Int?>(null) }
+  var hasChecked by rememberSaveable(module.id) { mutableStateOf(false) }
+  var correctCount by rememberSaveable(module.id) { mutableIntStateOf(0) }
+  val resultsPerQuestion = rememberSaveable(module.id, saver = masteryBooleanListSaver) {
+    mutableStateListOf()
+  }
+  val missedQuestionIds = rememberSaveable(module.id, saver = masteryStringListSaver) {
+    mutableStateListOf()
+  }
+  var checkedFeedback by rememberSaveable(module.id, stateSaver = masteryFeedbackSaver) {
+    mutableStateOf(null)
+  }
+  var outcome by rememberSaveable(module.id, stateSaver = masteryOutcomeSaver) {
+    mutableStateOf(initialOutcome)
+  }
 
   val nextUnit = remember(module.id, curriculum) {
     curriculum.orderedModules().firstOrNull { it.number > module.number }
@@ -106,24 +244,29 @@ fun MasteryCheckScreen(
 
   val finishedOutcome = outcome
   if (finishedOutcome != null && masteryCheck != null) {
+    val questionsById = remember(questions) { questions.associateBy { it.id } }
+    val missedQuestions = remember(questionsById, missedQuestionIds.toList()) {
+      missedQuestionIds.mapNotNull { questionsById[it] }
+    }
+
     MasteryCheckResultScreen(
       module = module,
-      masteryCheck = masteryCheck,
       outcome = finishedOutcome,
-      missedQuestions = missedQuestions.toList(),
+      missedQuestions = missedQuestions,
       nextUnit = nextUnit,
       nextUnitFirstChapter = nextUnitFirstChapter,
       onContinueToNextLesson = onContinueToNextLesson,
       onReviewModule = { onReviewModule(module.id) },
       onOpenProgress = onOpenProgress,
-      onBackToPath = onClose,
+      onBackToPath = onBackToPath,
       onRetry = {
         currentIndex = 0
         selectedOption = null
         hasChecked = false
         correctCount = 0
         resultsPerQuestion.clear()
-        missedQuestions.clear()
+        missedQuestionIds.clear()
+        checkedFeedback = null
         outcome = null
       },
       modifier = modifier,
@@ -132,19 +275,33 @@ fun MasteryCheckScreen(
   }
 
   if (masteryCheck == null || questions.isEmpty()) {
-    onClose()
+    LaunchedEffect(module.id) {
+      onClose()
+    }
     return
   }
 
-  val question = questions[currentIndex]
-  val isSelectedCorrect = selectedOption == question.correctIndex
+  val safeIndex = currentIndex.coerceIn(0, questions.lastIndex)
+  val question = questions[safeIndex]
+  val scrollState = rememberScrollState()
+  val feedbackScrollState = rememberScrollState()
+
+  LaunchedEffect(safeIndex) {
+    scrollState.scrollTo(0)
+  }
+
+  LaunchedEffect(checkedFeedback) {
+    feedbackScrollState.scrollTo(0)
+  }
 
   fun advanceOrFinish() {
-    if (currentIndex + 1 < questions.size) {
-      currentIndex += 1
+    if (!hasChecked || outcome != null) return
+    if (safeIndex + 1 < questions.size) {
+      currentIndex = safeIndex + 1
       selectedOption = null
       hasChecked = false
     } else {
+      hasChecked = false
       outcome = onCompleteMasteryCheck(correctCount, questions.size)
     }
   }
@@ -157,7 +314,11 @@ fun MasteryCheckScreen(
         Row(
           modifier = Modifier
             .fillMaxWidth()
-            .statusBarsPadding()
+            .windowInsetsPadding(
+              WindowInsets.statusBars
+                .union(WindowInsets.displayCutout)
+                .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
+            )
             .padding(horizontal = 12.dp, vertical = 10.dp),
           verticalAlignment = Alignment.CenterVertically,
           horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -180,7 +341,7 @@ fun MasteryCheckScreen(
                 idx < resultsPerQuestion.size -> {
                   if (resultsPerQuestion[idx]) marain.correctAccent else marain.wrongAccent
                 }
-                idx == currentIndex -> unitPalette.accent
+                idx == safeIndex -> unitPalette.accent
                 else -> marain.cardBorder
               }
               Box(
@@ -216,17 +377,22 @@ fun MasteryCheckScreen(
         modifier = Modifier
           .fillMaxWidth()
           .background(MaterialTheme.colorScheme.background)
-          .navigationBarsPadding(),
+          .windowInsetsPadding(
+            WindowInsets.navigationBars
+              .union(WindowInsets.displayCutout)
+              .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
+          ),
       ) {
         AnimatedVisibility(
-          visible = hasChecked,
+          visible = hasChecked && checkedFeedback != null,
           enter = slideInVertically(initialOffsetY = { it / 2 }) + fadeIn(),
         ) {
-          val bannerBg = if (isSelectedCorrect) marain.correctContainer else marain.wrongContainer
-          val bannerInk = if (isSelectedCorrect) marain.onCorrectContainer else marain.onWrongContainer
-          val bannerAccent = if (isSelectedCorrect) marain.correctAccent else marain.wrongAccent
-          val bannerLip = if (isSelectedCorrect) marain.correctLip else marain.wrongLip
-          val bannerButtonInk = if (isSelectedCorrect) marain.onCorrectAccent else marain.onWrongAccent
+          val feedback = checkedFeedback ?: return@AnimatedVisibility
+          val bannerBg = if (feedback.isCorrect) marain.correctContainer else marain.wrongContainer
+          val bannerInk = if (feedback.isCorrect) marain.onCorrectContainer else marain.onWrongContainer
+          val bannerAccent = if (feedback.isCorrect) marain.correctAccent else marain.wrongAccent
+          val bannerLip = if (feedback.isCorrect) marain.correctLip else marain.wrongLip
+          val bannerButtonInk = if (feedback.isCorrect) marain.onCorrectAccent else marain.onWrongAccent
 
           Surface(
             modifier = Modifier.fillMaxWidth(),
@@ -245,34 +411,42 @@ fun MasteryCheckScreen(
                   horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                   Icon(
-                    imageVector = if (isSelectedCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
+                    imageVector = if (feedback.isCorrect) Icons.Rounded.CheckCircle else Icons.Rounded.Cancel,
                     contentDescription = null,
                     tint = bannerAccent,
                     modifier = Modifier.size(22.dp),
                   )
                   Text(
-                    text = if (isSelectedCorrect) "Correct" else "Not quite",
+                    text = feedback.title,
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
                     color = bannerInk,
                   )
                 }
 
-                Text(
-                  text = rememberMarkdown(question.explanation, codeColor = bannerInk),
-                  style = MaterialTheme.typography.bodyMedium,
-                  color = bannerInk,
-                )
+                Box(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 180.dp)
+                    .verticalScroll(feedbackScrollState),
+                ) {
+                  Text(
+                    text = rememberMarkdown(feedback.explanation, codeColor = bannerInk),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = bannerInk,
+                  )
+                }
 
                 TactileButton(
                   onClick = { advanceOrFinish() },
+                  enabled = hasChecked,
                   fillColor = bannerAccent,
                   lipColor = bannerLip,
                   contentColor = bannerButtonInk,
                   modifier = Modifier.fillMaxWidth(),
                 ) {
                   Text(
-                    text = if (currentIndex + 1 < questions.size) "Next Question" else "See Mastery Result",
+                    text = feedback.buttonLabel,
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
                   )
@@ -292,17 +466,24 @@ fun MasteryCheckScreen(
             ) {
               TactileButton(
                 onClick = {
+                  if (hasChecked) return@TactileButton
                   val chosen = selectedOption ?: return@TactileButton
                   val right = chosen == question.correctIndex
                   if (right) {
                     correctCount += 1
                   } else {
-                    missedQuestions.add(question)
+                    missedQuestionIds.add(question.id)
                   }
                   resultsPerQuestion.add(right)
+                  checkedFeedback = MasteryCheckedFeedback(
+                    isCorrect = right,
+                    title = if (right) "Correct" else "Not quite",
+                    explanation = question.explanation,
+                    buttonLabel = if (safeIndex + 1 < questions.size) "Next Question" else "See Mastery Result",
+                  )
                   hasChecked = true
                 },
-                enabled = selectedOption != null,
+                enabled = selectedOption != null && !hasChecked,
                 fillColor = unitPalette.fill,
                 lipColor = unitPalette.lip,
                 contentColor = unitPalette.onFill,
@@ -324,7 +505,8 @@ fun MasteryCheckScreen(
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding)
-        .verticalScroll(rememberScrollState())
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
+        .verticalScroll(scrollState)
         .padding(horizontal = 20.dp, vertical = 12.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -334,7 +516,7 @@ fun MasteryCheckScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
       ) {
         Text(
-          text = "UNIT ${module.number} MASTERY CHECK · Q${currentIndex + 1} OF ${questions.size}",
+          text = "UNIT ${module.number} MASTERY CHECK · Q${safeIndex + 1} OF ${questions.size}",
           style = MaterialTheme.typography.labelSmall,
           color = unitPalette.accent,
         )
@@ -353,9 +535,12 @@ fun MasteryCheckScreen(
 
       Spacer(modifier = Modifier.height(2.dp))
 
-      Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+      Column(
+        modifier = Modifier.selectableGroup(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
         question.options.forEachIndexed { idx, optionText ->
-          MasteryOptionCard(
+          TactileOptionCard(
             letter = ('A' + idx).toString(),
             optionText = optionText,
             isChosen = selectedOption == idx,
@@ -372,136 +557,8 @@ fun MasteryCheckScreen(
 }
 
 @Composable
-private fun MasteryOptionCard(
-  letter: String,
-  optionText: String,
-  isChosen: Boolean,
-  isCorrectOption: Boolean,
-  hasChecked: Boolean,
-  onClick: () -> Unit,
-) {
-  val marain = LocalMarainColors.current
-  val interaction = remember { MutableInteractionSource() }
-  val isPressed by interaction.collectIsPressedAsState()
-
-  val borderColor = when {
-    hasChecked && isCorrectOption -> marain.correctAccent
-    hasChecked && isChosen && !isCorrectOption -> marain.wrongAccent
-    isChosen -> MaterialTheme.colorScheme.primary
-    else -> marain.cardBorder
-  }
-  val lipColor = when {
-    hasChecked && isCorrectOption -> marain.correctAccent
-    hasChecked && isChosen && !isCorrectOption -> marain.wrongAccent
-    isChosen -> MaterialTheme.colorScheme.primary
-    else -> marain.neutralLip
-  }
-  val faceColor = when {
-    hasChecked && isCorrectOption -> marain.correctContainer
-    hasChecked && isChosen && !isCorrectOption -> marain.wrongContainer
-    isChosen -> MaterialTheme.colorScheme.primaryContainer
-    else -> MaterialTheme.colorScheme.surface
-  }
-
-  val isFlattened = isChosen || isPressed || (hasChecked && isCorrectOption)
-  val lipDepth by animateDpAsState(
-    targetValue = if (isFlattened) 1.dp else 4.dp,
-    animationSpec = tween(durationMillis = 80),
-    label = "masteryOptionLip",
-  )
-
-  Box(
-    modifier = Modifier
-      .fillMaxWidth()
-      .padding(top = 4.dp - lipDepth)
-      .clip(RoundedCornerShape(14.dp))
-      .background(lipColor)
-      .padding(bottom = lipDepth)
-      .clickable(
-        interactionSource = interaction,
-        indication = null,
-        enabled = !hasChecked,
-        onClick = onClick,
-      ),
-  ) {
-    Surface(
-      modifier = Modifier.fillMaxWidth(),
-      shape = RoundedCornerShape(14.dp),
-      color = faceColor,
-      border = BorderStroke(
-        width = if (isChosen || (hasChecked && isCorrectOption)) 1.8.dp else 1.5.dp,
-        color = borderColor,
-      ),
-    ) {
-      Row(
-        modifier = Modifier
-          .fillMaxWidth()
-          .padding(horizontal = 15.dp, vertical = 15.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(13.dp),
-      ) {
-        Surface(
-          modifier = Modifier.size(28.dp),
-          shape = RoundedCornerShape(7.dp),
-          color = when {
-            hasChecked && isCorrectOption -> marain.correctAccent
-            hasChecked && isChosen && !isCorrectOption -> marain.wrongAccent
-            isChosen -> MaterialTheme.colorScheme.primary
-            else -> Color.Transparent
-          },
-          border = if (!isChosen && !(hasChecked && isCorrectOption)) {
-            BorderStroke(1.dp, marain.cardBorder)
-          } else {
-            null
-          },
-        ) {
-          Box(contentAlignment = Alignment.Center) {
-            Text(
-              text = letter,
-              fontFamily = PlusJakartaSansFontFamily,
-              fontWeight = FontWeight.Bold,
-              fontSize = 12.5.sp,
-              color = when {
-                hasChecked && isCorrectOption -> marain.onCorrectAccent
-                hasChecked && isChosen && !isCorrectOption -> marain.onWrongAccent
-                isChosen -> MaterialTheme.colorScheme.onPrimary
-                else -> MaterialTheme.colorScheme.onSurfaceVariant
-              },
-            )
-          }
-        }
-
-        Text(
-          text = rememberMarkdown(optionText),
-          style = MaterialTheme.typography.bodyLarge,
-          color = MaterialTheme.colorScheme.onSurface,
-          modifier = Modifier.weight(1f),
-        )
-
-        if (hasChecked && isCorrectOption) {
-          Icon(
-            imageVector = Icons.Rounded.CheckCircle,
-            contentDescription = "Correct",
-            tint = marain.correctAccent,
-            modifier = Modifier.size(20.dp),
-          )
-        } else if (hasChecked && isChosen && !isCorrectOption) {
-          Icon(
-            imageVector = Icons.Rounded.Cancel,
-            contentDescription = "Incorrect",
-            tint = marain.wrongAccent,
-            modifier = Modifier.size(20.dp),
-          )
-        }
-      }
-    }
-  }
-}
-
-@Composable
 internal fun MasteryCheckResultScreen(
   module: CurriculumModule,
-  masteryCheck: MasteryCheck,
   outcome: MasteryCheckOutcome,
   missedQuestions: List<QuizQuestion>,
   nextUnit: CurriculumModule?,
@@ -524,9 +581,8 @@ internal fun MasteryCheckResultScreen(
       modifier = Modifier
         .fillMaxSize()
         .verticalScroll(rememberScrollState())
-        .statusBarsPadding()
-        .padding(horizontal = 24.dp, vertical = 28.dp)
-        .navigationBarsPadding(),
+        .windowInsetsPadding(WindowInsets.safeDrawing)
+        .padding(horizontal = 24.dp, vertical = 28.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -598,16 +654,16 @@ internal fun MasteryCheckResultScreen(
           ) {
             Box(
               modifier = Modifier
-                .size(48.dp)
+                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary),
+                .background(MaterialTheme.colorScheme.primary)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
               contentAlignment = Alignment.Center,
             ) {
               Text(
                 text = outcome.newTier.cefrCode,
-                fontFamily = PlusJakartaSansFontFamily,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 18.sp,
                 color = MaterialTheme.colorScheme.onPrimary,
               )
             }
@@ -656,10 +712,11 @@ internal fun MasteryCheckResultScreen(
         Row(
           modifier = Modifier
             .fillMaxWidth()
+            .height(IntrinsicSize.Min)
             .padding(vertical = 16.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          MasteryMetricCell(
+          ResultMetricCell(
             value = "${outcome.correctCount}/${outcome.totalQuestions}",
             label = "SCORE",
             valueColor = MaterialTheme.colorScheme.onSurface,
@@ -668,10 +725,10 @@ internal fun MasteryCheckResultScreen(
           Box(
             modifier = Modifier
               .width(1.dp)
-              .height(38.dp)
+              .fillMaxHeight()
               .background(marain.hairlineDivider),
           )
-          MasteryMetricCell(
+          ResultMetricCell(
             value = if (outcome.passed) "Passed" else "${outcome.accuracyPercent}%",
             label = "NEED ≥${outcome.passingScorePercent}%",
             valueColor = if (outcome.passed) marain.correctAccent else marain.wrongAccent,
@@ -680,10 +737,10 @@ internal fun MasteryCheckResultScreen(
           Box(
             modifier = Modifier
               .width(1.dp)
-              .height(38.dp)
+              .fillMaxHeight()
               .background(marain.hairlineDivider),
           )
-          MasteryMetricCell(
+          ResultMetricCell(
             value = "+${outcome.xpEarned}",
             label = "PRACTICE XP",
             valueColor = MaterialTheme.colorScheme.primary,
@@ -748,6 +805,7 @@ internal fun MasteryCheckResultScreen(
               text = rememberMarkdown(
                 "Unit ${nextUnit.number}: ${nextUnitFirstChapter.title}",
                 codeColor = unitPalette.onFill,
+                codeBackground = Color.Black.copy(alpha = 0.22f),
               ),
               style = MaterialTheme.typography.labelLarge,
               fontWeight = FontWeight.Bold,
@@ -789,7 +847,7 @@ internal fun MasteryCheckResultScreen(
             onClick = onRetry,
             modifier = Modifier
               .weight(1f)
-              .height(48.dp),
+              .heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, marain.cardBorder),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -808,7 +866,7 @@ internal fun MasteryCheckResultScreen(
             onClick = onBackToPath,
             modifier = Modifier
               .weight(1f)
-              .height(48.dp),
+              .heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, marain.cardBorder),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -847,7 +905,7 @@ internal fun MasteryCheckResultScreen(
             onClick = onReviewModule,
             modifier = Modifier
               .weight(1f)
-              .height(48.dp),
+              .heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, marain.cardBorder),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -860,7 +918,7 @@ internal fun MasteryCheckResultScreen(
             onClick = onBackToPath,
             modifier = Modifier
               .weight(1f)
-              .height(48.dp),
+              .heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, marain.cardBorder),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -872,33 +930,5 @@ internal fun MasteryCheckResultScreen(
         }
       }
     }
-  }
-}
-
-@Composable
-private fun MasteryMetricCell(
-  value: String,
-  label: String,
-  valueColor: Color,
-  modifier: Modifier = Modifier,
-) {
-  val marain = LocalMarainColors.current
-  Column(
-    modifier = modifier,
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(3.dp),
-  ) {
-    Text(
-      text = value,
-      fontFamily = PlusJakartaSansFontFamily,
-      fontWeight = FontWeight.ExtraBold,
-      fontSize = 19.sp,
-      color = valueColor,
-    )
-    Text(
-      text = label,
-      style = MaterialTheme.typography.labelSmall,
-      color = marain.inkMuted,
-    )
   }
 }

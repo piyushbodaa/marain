@@ -1,11 +1,61 @@
 export type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'ollama';
 
+export type LabId =
+  | 'tokenizer'
+  | 'api-credits'
+  | 'harness-agent'
+  | 'claude-cli'
+  | 'website-builder'
+  | 'app-builder';
+
+export interface ApiKeyStatusEntry {
+  hasKey: boolean;
+  last4?: string;
+  encrypted?: boolean;
+}
+
+export type ApiKeyStatusMap = Record<ProviderId, ApiKeyStatusEntry>;
+
+export interface SaveApiKeyResult {
+  ok: boolean;
+  encrypted: boolean;
+  last4?: string;
+  error?: string;
+}
+
+export interface ClearApiKeyResult {
+  ok: boolean;
+}
+
 export interface ApiSettings {
   mode: 'practice' | 'byok';
   provider: ProviderId;
+  /**
+   * Transient in-memory key only (never persisted to disk or localStorage).
+   * In the Electron desktop app, keys are stored encrypted via Electron safeStorage
+   * in the main process and injected automatically on provider calls.
+   */
   apiKey: string;
+  /**
+   * True when the selected provider has a stored key in Electron safeStorage
+   * (or an in-memory session key in browser preview), or provider is ollama.
+   */
+  hasSavedKey?: boolean;
   model: string;
   ollamaUrl: string;
+}
+
+export interface QuizProgressEntry {
+  score: number;
+  total: number;
+  xpEarned: number;
+}
+
+export interface MasteryCheckProgressEntry {
+  score: number;
+  total: number;
+  passed: boolean;
+  xpEarned: number;
 }
 
 export interface UserProgress {
@@ -13,7 +63,8 @@ export interface UserProgress {
   streakDays: number;
   lastActiveDate: string | null; // YYYY-MM-DD
   completedChapters: string[];
-  completedQuizzes: Record<string, { score: number; total: number; xpEarned: number }>;
+  completedQuizzes: Record<string, QuizProgressEntry>;
+  completedMasteryChecks: Record<string, MasteryCheckProgressEntry>;
   completedLabs: string[];
   bookmarkedChapters: string[];
   lastChapterId: string | null;
@@ -26,10 +77,12 @@ export interface ExportProjectResult {
   ok: boolean;
   path: string;
   error?: string;
+  simulated?: boolean;
 }
 
 export interface OpenPathResult {
   ok: boolean;
+  error?: string;
 }
 
 export interface SafeCommandResult {
@@ -38,6 +91,7 @@ export interface SafeCommandResult {
   stderr: string;
   exitCode: number;
   cwd: string;
+  simulated?: boolean;
 }
 
 export interface ProviderCallRequest {
@@ -57,6 +111,7 @@ export interface ProviderCallResponse {
   latencyMs?: number;
   rawStatus?: number;
   error?: string;
+  simulated?: boolean;
 }
 
 export interface EnvironmentInfo {
@@ -69,6 +124,7 @@ export interface EnvironmentInfo {
     claude: boolean;
     ollama: boolean;
   };
+  isDesktopApp?: boolean;
 }
 
 export interface Zero2AIBridge {
@@ -82,10 +138,16 @@ export interface Zero2AIBridge {
   getEnvironmentInfo: () => Promise<EnvironmentInfo>;
   loadProgress: () => Promise<UserProgress | null>;
   saveProgress: (progress: UserProgress) => Promise<void>;
+  saveApiKey: (provider: ProviderId, apiKey: string) => Promise<SaveApiKeyResult>;
+  clearApiKey: (provider: ProviderId) => Promise<ClearApiKeyResult>;
+  getApiKeyStatus: () => Promise<ApiKeyStatusMap>;
 }
+
+export type MarainBridge = Zero2AIBridge;
 
 declare global {
   interface Window {
     zero2ai?: Zero2AIBridge;
+    marain?: MarainBridge;
   }
 }

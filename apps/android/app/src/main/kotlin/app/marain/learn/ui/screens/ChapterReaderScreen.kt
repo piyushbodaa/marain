@@ -11,13 +11,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -49,10 +56,12 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,7 +75,6 @@ import app.marain.learn.data.model.Callout
 import app.marain.learn.data.model.Chapter
 import app.marain.learn.data.model.Curriculum
 import app.marain.learn.data.model.CurriculumModule
-import app.marain.learn.data.model.GlossaryTerm
 import app.marain.learn.ui.components.GlossaryTermBottomSheet
 import app.marain.learn.ui.components.ReadingAppearanceBottomSheet
 import app.marain.learn.ui.components.RichMarkdownBody
@@ -104,8 +112,13 @@ fun ChapterReaderScreen(
     }
   }
 
-  var activeGlossaryTerm by remember { mutableStateOf<GlossaryTerm?>(null) }
-  var showAppearanceSheet by remember { mutableStateOf(false) }
+  var lastChapterId by rememberSaveable { mutableStateOf(chapter.id) }
+  var activeGlossaryTermId by rememberSaveable(chapter.id) { mutableStateOf<String?>(null) }
+  var showAppearanceSheet by rememberSaveable { mutableStateOf(false) }
+
+  val activeGlossaryTerm = remember(activeGlossaryTermId, curriculum) {
+    activeGlossaryTermId?.let { curriculum.findGlossaryTerm(it) }
+  }
 
   val isRead = chapter.id in progress.completedChapterIds
   val isMastered = ProgressEngine.isChapterMastered(progress, chapter)
@@ -120,12 +133,15 @@ fun ChapterReaderScreen(
     ProgressEngine.previousChapterBefore(chapter.id, curriculum)
   }
   val nextStep = remember(chapter.id, progress, curriculum) {
-    ProgressEngine.nextStepAfterChapter(chapter.id, progress, curriculum)
+    ProgressEngine.nextStepAfterChapterOrNull(chapter.id, progress, curriculum)
   }
 
   LaunchedEffect(chapter.id) {
     onChapterOpened(chapter.id)
-    scrollState.scrollTo(0)
+    if (lastChapterId != chapter.id) {
+      scrollState.scrollTo(0)
+      lastChapterId = chapter.id
+    }
   }
 
   Scaffold(
@@ -134,6 +150,9 @@ fun ChapterReaderScreen(
     topBar = {
       Column {
         TopAppBar(
+          windowInsets = TopAppBarDefaults.windowInsets.union(
+            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
+          ),
           title = {
             Text(
               text = "Unit ${module.number} · Lesson ${chapter.number}",
@@ -188,6 +207,7 @@ fun ChapterReaderScreen(
       modifier = Modifier
         .fillMaxSize()
         .padding(innerPadding)
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
         .verticalScroll(scrollState)
         .padding(horizontal = 22.dp, vertical = 22.dp),
       verticalArrangement = Arrangement.spacedBy(22.dp),
@@ -289,7 +309,7 @@ fun ChapterReaderScreen(
         }
       }
 
-      // Crisp 1.dp Hairline Phrasebook Chips
+      // Crisp 1.dp Hairline Phrasebook Chips (>= 48.dp height touch target)
       if (glossaryTerms.isNotEmpty()) {
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
           HorizontalDivider(thickness = 1.dp, color = marain.hairlineDivider)
@@ -305,18 +325,23 @@ fun ChapterReaderScreen(
             glossaryTerms.forEach { term ->
               Surface(
                 modifier = Modifier
+                  .heightIn(min = 48.dp)
                   .clip(RoundedCornerShape(8.dp))
-                  .clickable { activeGlossaryTerm = term },
+                  .clickable(role = Role.Button) { activeGlossaryTermId = term.id },
                 shape = RoundedCornerShape(8.dp),
                 color = MaterialTheme.colorScheme.surface,
                 border = BorderStroke(1.dp, marain.cardBorder),
               ) {
-                Text(
-                  text = term.term,
-                  style = MaterialTheme.typography.labelMedium,
-                  color = MaterialTheme.colorScheme.primary,
-                  modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
-                )
+                Box(
+                  modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                  contentAlignment = Alignment.Center,
+                ) {
+                  Text(
+                    text = term.term,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                }
               }
             }
           }
@@ -398,7 +423,7 @@ fun ChapterReaderScreen(
             onClick = { onMarkChapterRead(chapter.id) },
             modifier = Modifier
               .fillMaxWidth()
-              .height(46.dp),
+              .heightIn(min = 48.dp),
             shape = RoundedCornerShape(12.dp),
             border = BorderStroke(1.dp, marain.cardBorder),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -422,7 +447,9 @@ fun ChapterReaderScreen(
         if (previousChapter != null) {
           OutlinedButton(
             onClick = { onNavigateToChapter(previousChapter.id) },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier
+              .weight(1f)
+              .heightIn(min = 48.dp),
             shape = RoundedCornerShape(10.dp),
             border = BorderStroke(1.dp, marain.cardBorder),
             colors = ButtonDefaults.outlinedButtonColors(
@@ -449,7 +476,9 @@ fun ChapterReaderScreen(
           is NextStepAfterChapter.UnitMasteryCheck -> {
             OutlinedButton(
               onClick = { onStartMasteryCheck(nextStep.module.id) },
-              modifier = Modifier.weight(1f),
+              modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
               shape = RoundedCornerShape(10.dp),
               border = BorderStroke(1.dp, unitPalette.accent),
               colors = ButtonDefaults.outlinedButtonColors(
@@ -472,7 +501,9 @@ fun ChapterReaderScreen(
           is NextStepAfterChapter.NextLesson -> {
             OutlinedButton(
               onClick = { onNavigateToChapter(nextStep.chapter.id) },
-              modifier = Modifier.weight(1f),
+              modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
               shape = RoundedCornerShape(10.dp),
               border = BorderStroke(1.dp, marain.cardBorder),
               colors = ButtonDefaults.outlinedButtonColors(
@@ -492,7 +523,7 @@ fun ChapterReaderScreen(
               )
             }
           }
-          is NextStepAfterChapter.CourseComplete -> {
+          is NextStepAfterChapter.CourseComplete, null -> {
             Spacer(modifier = Modifier.weight(1f))
           }
         }
@@ -505,7 +536,7 @@ fun ChapterReaderScreen(
   activeGlossaryTerm?.let { term ->
     GlossaryTermBottomSheet(
       term = term,
-      onDismiss = { activeGlossaryTerm = null },
+      onDismiss = { activeGlossaryTermId = null },
     )
   }
 

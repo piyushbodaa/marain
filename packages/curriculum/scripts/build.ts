@@ -17,10 +17,15 @@ const totalQuizzes = CURRICULUM.modules.reduce(
   (sum, mod) => sum + mod.chapters.reduce((cSum, ch) => cSum + ch.quiz.length, 0),
   0
 );
+const totalMasteryChecks = CURRICULUM.modules.filter((mod) => mod.masteryCheck).length;
+const totalMasteryQuestions = CURRICULUM.modules.reduce(
+  (sum, mod) => sum + (mod.masteryCheck?.questions.length ?? 0),
+  0
+);
 
 console.log(
   `Built ${outFile} (${(Buffer.byteLength(json, 'utf8') / 1024).toFixed(1)} KB): ` +
     `${CURRICULUM.modules.length} modules, ${totalChapters} chapters, ` +
-    `${totalQuizzes} quiz questions, ${CURRICULUM.glossary.length} glossary terms, ` +
-    `${CURRICULUM.labs.length} labs.`
+    `${totalQuizzes} chapter quiz questions + ${totalMasteryQuestions} mastery check questions (${totalMasteryChecks} checks), ` +
+    `${CURRICULUM.glossary.length} glossary terms, ${CURRICULUM.labs.length} labs.`
 );

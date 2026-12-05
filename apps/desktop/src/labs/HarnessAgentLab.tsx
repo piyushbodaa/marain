@@ -16,6 +16,7 @@ import {
   Wrench,
   XCircle,
 } from 'lucide-react';
+import { getLabMetadataById } from '../data/curriculum';
 import type { LabProps } from './types';
 import { LabHeader, MissionChecklist } from './LabShared';
 
@@ -248,6 +249,14 @@ function buildAgentTrace(
       title: 'Tests Passed!',
       summary: mission.testOutput,
     });
+  } else if (caps.runTests && !caps.editFiles) {
+    steps.push({
+      id: 'tests-skipped-no-edit',
+      phase: 'warning',
+      title: 'Terminal Tests Skipped (No File Edit Applied)',
+      summary:
+        'Run Terminal Tests is ON, but because Edit Files is OFF no patch was saved — running tests would only re-confirm the unfixed bug.',
+    });
   } else if (!caps.runTests) {
     steps.push({
       id: 'no-tests',
@@ -272,7 +281,9 @@ function buildAgentTrace(
             ]
               .filter(Boolean)
               .join(', ')}).`
-          : 'Diagnosed the issue, but could not modify files because Edit Files was turned off.',
+          : caps.readFiles
+            ? `Read ${mission.targetFile} and diagnosed the issue, but could not modify files because Edit Files was turned off.`
+            : 'Could not inspect or edit files because both Read Files and Edit Files were turned off — the agent could only offer general advice.',
   });
 
   return steps;
@@ -284,6 +295,9 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
   apiConfig,
   onOpenSettings,
 }) => {
+  const labMeta = getLabMetadataById('harness-agent');
+  const xpReward = labMeta?.xpReward ?? 80;
+
   const [missionId, setMissionId] = useState<MissionConfig['id']>('signup-bug');
   const [caps, setCaps] = useState<HarnessCapabilities>({
     systemPrompt: true,
@@ -293,6 +307,8 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
     webSearch: false,
   });
   const [requireApproval, setRequireApproval] = useState<boolean>(true);
+  const requireApprovalRef = useRef<boolean>(requireApproval);
+  requireApprovalRef.current = requireApproval;
 
   const [runMode, setRunMode] = useState<'idle' | 'raw' | 'agent'>('idle');
   const [visibleSteps, setVisibleSteps] = useState<TraceStep[]>([]);
@@ -305,6 +321,7 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
   // Mission completion states
   const [ranRaw, setRanRaw] = useState<boolean>(false);
   const [ranAgentWithDecision, setRanAgentWithDecision] = useState<boolean>(false);
+  const [completedAgentRun, setCompletedAgentRun] = useState<boolean>(false);
   const [toggledCapability, setToggledCapability] = useState<boolean>(false);
 
   const timerRef = useRef<number | null>(null);
@@ -318,11 +335,22 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
     }
   };
 
+  const resetRunState = () => {
+    clearTimer();
+    setRunMode('idle');
+    setVisibleSteps([]);
+    setPendingQueue([]);
+    setAwaitingApproval(null);
+    setRejectedStep(null);
+    setExpandedJson({});
+    setIsRunning(false);
+  };
+
   useEffect(() => {
     return () => clearTimer();
   }, []);
 
-  const advanceQueue = (queue: TraceStep[], approvalGateOn: boolean) => {
+  const advanceQueue = (queue: TraceStep[]) => {
     clearTimer();
     if (queue.length === 0) {
       setIsRunning(false);
@@ -330,7 +358,7 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
     }
 
     const [next, ...rest] = queue;
-    if (next.requiresApproval && approvalGateOn) {
+    if (next.requiresApproval && requireApprovalRef.current) {
       setVisibleSteps((prev) => [...prev, next]);
       setPendingQueue(rest);
       setAwaitingApproval(next);
@@ -344,11 +372,12 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
     if (rest.length === 0) {
       setIsRunning(false);
       setRanAgentWithDecision(true);
+      setCompletedAgentRun(true);
       return;
     }
 
     timerRef.current = window.setTimeout(() => {
-      advanceQueue(rest, approvalGateOn);
+      advanceQueue(rest);
     }, 520);
   };
 
@@ -358,6 +387,7 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
     setAwaitingApproval(null);
     setRejectedStep(null);
     setPendingQueue([]);
+    setExpandedJson({});
     setIsRunning(false);
     setVisibleSteps([
       {
@@ -377,29 +407,34 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
     setVisibleSteps([]);
     setAwaitingApproval(null);
     setRejectedStep(null);
+    setExpandedJson({});
     setIsRunning(true);
     setPendingQueue(trace);
 
     timerRef.current = window.setTimeout(() => {
-      advanceQueue(trace, requireApproval);
+      advanceQueue(trace);
     }, 220);
   };
 
   const handleApprove = () => {
+    clearTimer();
     if (!awaitingApproval) return;
+    const queueToRun = pendingQueue;
     setAwaitingApproval(null);
     setRanAgentWithDecision(true);
     setIsRunning(true);
     timerRef.current = window.setTimeout(() => {
-      advanceQueue(pendingQueue, requireApproval);
+      advanceQueue(queueToRun);
     }, 280);
   };
 
   const handleReject = () => {
+    clearTimer();
     if (!awaitingApproval) return;
     const rejectedName = awaitingApproval.title;
     setAwaitingApproval(null);
     setPendingQueue([]);
+    setIsRunning(false);
     setRejectedStep(rejectedName);
     setRanAgentWithDecision(true);
     setVisibleSteps((prev) => [
@@ -478,9 +513,12 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <LabHeader
         badge="Lab 3 • Agents & Tools"
-        title="Model vs Harness & Agent Loop Simulator"
-        subtitle="Discover why an AI model alone is just an engine on a stand — and how a Harness turns it into a drivable car with tools and brakes."
-        xpReward={80}
+        title={labMeta?.title ?? 'Harness & Agent Simulator'}
+        subtitle={
+          labMeta?.subtitle ??
+          'Discover why an AI model alone is just an engine on a stand — and how a Harness turns it into a drivable car with tools and brakes.'
+        }
+        xpReward={xpReward}
         isCompleted={completedLabs.includes('harness-agent')}
         apiConfig={apiConfig}
         onOpenSettings={onOpenSettings}
@@ -490,7 +528,7 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
 
       <MissionChecklist
         labId="harness-agent"
-        xpReward={80}
+        xpReward={xpReward}
         steps={missionSteps}
         completedLabs={completedLabs}
         onCompleteLab={onCompleteLab}
@@ -544,13 +582,10 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
                 <button
                   key={m.id}
                   type="button"
+                  aria-pressed={missionId === m.id}
                   onClick={() => {
-                    clearTimer();
+                    resetRunState();
                     setMissionId(m.id);
-                    setRunMode('idle');
-                    setVisibleSteps([]);
-                    setAwaitingApproval(null);
-                    setRejectedStep(null);
                   }}
                   className={`w-full rounded-xl border p-3 text-left transition ${
                     missionId === m.id
@@ -587,6 +622,7 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
                   <button
                     key={item.key}
                     type="button"
+                    aria-pressed={enabled}
                     onClick={() => toggleCap(item.key)}
                     className={`flex w-full items-center justify-between rounded-xl border px-3 py-2.5 text-left transition ${
                       enabled
@@ -667,14 +703,7 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
             {runMode !== 'idle' && (
               <button
                 type="button"
-                onClick={() => {
-                  clearTimer();
-                  setRunMode('idle');
-                  setVisibleSteps([]);
-                  setAwaitingApproval(null);
-                  setRejectedStep(null);
-                  setIsRunning(false);
-                }}
+                onClick={resetRunState}
                 className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"
               >
                 <RotateCcw className="h-3.5 w-3.5" />
@@ -794,7 +823,7 @@ export const HarnessAgentLab: React.FC<LabProps> = ({
           </div>
 
           {/* Comparison Scorecard */}
-          {ranRaw && ranAgentWithDecision && !rejectedStep && (
+          {ranRaw && completedAgentRun && !rejectedStep && (
             <div className="mt-5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-xs dark:border-emerald-900/60 dark:bg-emerald-950/30">
               <div className="font-bold text-emerald-900 dark:text-emerald-200">
                 Key Takeaway: Same AI Brain, Completely Different Superpowers!

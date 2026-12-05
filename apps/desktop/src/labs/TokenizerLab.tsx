@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   BookOpen,
@@ -11,6 +11,7 @@ import {
   Send,
   Sparkles,
 } from 'lucide-react';
+import { getLabMetadataById } from '../data/curriculum';
 import type { LabProps } from './types';
 import { buildProviderCallRequest, isByokReady, testProviderCall } from './bridge';
 import { LabHeader, MissionChecklist } from './LabShared';
@@ -42,13 +43,13 @@ const PRESETS: PresetItem[] = [
     id: 'emoji',
     label: 'Emoji & multilingual text',
     caption: 'See how emojis & non-English words cost more tokens.',
-    text: 'Hello 🌍! Bonjour café ☕, नमस्ते दुनिया 🚀, こんにちは AI 🤖! One emoji can take 2–3 tokens.',
+    text: 'Hello 🌍! Bonjour café ☕, नमस्ते हिंदी 👨‍👩‍👧‍👦, こんにちは AI 🤖! One emoji can take 2–3 tokens.',
   },
   {
     id: 'python',
     label: 'Simple Python snippet',
     caption: 'Spaces, underscores, and symbols split into code tokens.',
-    text: 'def greet_learner(name):\n    xp = 75\n    return f"Welcome to Zero2AI, {name}! (+{xp} XP)"',
+    text: 'def greet_learner(name):\n    xp = 75\n    return f"Welcome to Marain, {name}! (+{xp} XP)"',
   },
   {
     id: 'email',
@@ -58,25 +59,27 @@ const PRESETS: PresetItem[] = [
   },
 ];
 
-// Known common subword IDs to feel authentically like BPE vocabulary tables
+// Known common subword IDs to feel authentically like BPE vocabulary tables (distinct IDs for bare vs leading-space tokens)
 const KNOWN_VOCAB_IDS: Record<string, number> = {
-  the: 279,
+  the: 1820,
   ' the': 279,
   ' in': 304,
   ' is': 374,
   ' to': 311,
   ' AI': 15592,
   AI: 15836,
-  straw: 45128,
+  straw: 32419,
   ' straw': 45128,
   ber: 924,
   ry: 584,
   berry: 25410,
   def: 755,
-  return: 471,
+  return: 693,
   ' return': 471,
   Hello: 9906,
+  '\t': 197,
   '\n': 198,
+  '\r\n': 200,
   '\n\n': 271,
 };
 
@@ -97,19 +100,45 @@ function utf8ByteLength(str: string): number {
   return unescape(encodeURIComponent(str)).length;
 }
 
+const graphemeSegmenter: Intl.Segmenter | null =
+  typeof Intl !== 'undefined' && 'Segmenter' in Intl
+    ? new Intl.Segmenter(undefined, { granularity: 'grapheme' })
+    : null;
+
+function segmentGraphemes(str: string): string[] {
+  if (!str) return [];
+  if (graphemeSegmenter) {
+    return Array.from(graphemeSegmenter.segment(str), (seg) => seg.segment);
+  }
+  return Array.from(str);
+}
+
 const KNOWN_SPLITS: Record<string, string[]> = {
   strawberry: ['straw', 'ber', 'ry'],
   Strawberry: ['Straw', 'ber', 'ry'],
   sourdough: ['sour', 'dough'],
   croissant: ['cro', 'iss', 'ant'],
-  Zero2AI: ['Zero', '2', 'AI'],
   Bakehouse: ['Bake', 'house'],
   multilingual: ['multi', 'ling', 'ual'],
   miscounts: ['mis', 'counts'],
-  greet_learner: ['greet', '_', 'learn', 'er'],
+  learner: ['learn', 'er'],
 };
 
-const COMMON_SUFFIXES = ['tion', 'ment', 'ness', 'able', 'ible', 'ing', 'ous', 'ful', 'less', 'ized', 'ies', 'ly', 'ed'];
+const COMMON_SUFFIXES = [
+  'tion',
+  'ment',
+  'ness',
+  'able',
+  'ible',
+  'ing',
+  'ous',
+  'ful',
+  'less',
+  'ized',
+  'ies',
+  'ly',
+  'ed',
+];
 
 function splitLongWord(word: string): string[] {
   if (KNOWN_SPLITS[word]) return KNOWN_SPLITS[word];
@@ -132,60 +161,88 @@ function tokenizeText(input: string): TokenPiece[] {
   if (!input) return [];
 
   const tokens: TokenPiece[] = [];
+  // Partition EVERY character cleanly: CRLF/LF/CR, tabs, 4-space indents, non-breaking/other whitespace,
+  // ASCII words/contractions, 1-3 digit numbers, non-ASCII runs, punctuation, spaces, and catch-all fallback.
   const rawRegex =
-    /(\n\n|\n|[ ]{4}| ?[A-Za-z]+(?:'[A-Za-z]+)?|[0-9]{1,3}| ?[^\sA-Za-z0-9\x00-\x7F]+| ?[^\sA-Za-z0-9]|[ ]+)/gu;
+    /(\r\n\r\n|\n\n|\r\n|\n|\r|\t|[ ]{4}| ?[A-Za-z]+(?:'[A-Za-z]+)?|[0-9]{1,3}| ?[^\sA-Za-z0-9\x00-\x7F]+| ?[^\sA-Za-z0-9]|[^\S\r\n]+|[\s\S])/gu;
 
   const matches = input.match(rawRegex) || [];
 
   for (const chunk of matches) {
-    if (chunk === '\n' || chunk === '\n\n') {
+    if (chunk === '\n' || chunk === '\n\n' || chunk === '\r\n' || chunk === '\r\n\r\n' || chunk === '\r') {
       tokens.push({
         id: stableTokenId(chunk),
         text: chunk,
         bytes: utf8ByteLength(chunk),
         chars: chunk.length,
         kind: 'whitespace',
-        reason: 'Line breaks are their own special token so AI knows where paragraphs start.',
+        reason: 'Line breaks are their own special token so AI knows where paragraphs and lines start.',
       });
       continue;
     }
 
-    if (/^[ ]+$/.test(chunk)) {
+    if (chunk === '\t') {
       tokens.push({
         id: stableTokenId(chunk),
         text: chunk,
-        bytes: chunk.length,
-        chars: chunk.length,
+        bytes: utf8ByteLength(chunk),
+        chars: 1,
         kind: 'whitespace',
-        reason: 'Indentation spaces (common in code) get grouped into whitespace tokens.',
+        reason: 'Tab characters are preserved as their own whitespace token (common in code & TSV files).',
       });
       continue;
     }
 
-    // Non-ASCII (emoji, Hindi, Japanese, accented chars)
+    if (/^[^\S\r\n]+$/.test(chunk)) {
+      const hasNbsp = chunk.includes('\u00A0');
+      tokens.push({
+        id: stableTokenId(chunk),
+        text: chunk,
+        bytes: utf8ByteLength(chunk),
+        chars: segmentGraphemes(chunk).length,
+        kind: 'whitespace',
+        reason: hasNbsp
+          ? 'Non-breaking spaces (U+00A0) take 2 UTF-8 bytes and tokenize separately from regular ASCII spaces.'
+          : 'Indentation and repeated spaces get grouped into whitespace tokens.',
+      });
+      continue;
+    }
+
+    // Non-ASCII (emoji, Hindi, Japanese, accented chars) — grapheme-cluster safe!
     if (/[^\x00-\x7F]/.test(chunk)) {
-      const chars = Array.from(chunk);
+      const graphemes = segmentGraphemes(chunk);
       let leadingSpace = '';
       let idx = 0;
-      if (chars[0] === ' ') {
+      if (graphemes[0] === ' ') {
         leadingSpace = ' ';
         idx = 1;
       }
-      // Split non-ASCII clusters realistically (emojis and scripts often become 1–2 tokens per char/pair)
-      for (let i = idx; i < chars.length; i += 2) {
-        const slice = (i === idx ? leadingSpace : '') + chars.slice(i, i + 2).join('');
+
+      // Keep grapheme clusters (including ZWJ emojis and combining marks) intact!
+      let i = idx;
+      while (i < graphemes.length) {
+        const g1 = graphemes[i];
+        const g1Bytes = utf8ByteLength(g1);
+        // Single multi-codepoint grapheme or 4+ byte emoji gets its own token; smaller scripts pair up cleanly
+        const step = g1Bytes >= 4 || g1.length > 2 ? 1 : 2;
+        const nextSlice = graphemes.slice(i, i + step);
+        // Don't merge a 2-byte char with a 4-byte emoji in the same slice
+        const actualSlice =
+          nextSlice.length === 2 && utf8ByteLength(nextSlice[1]) >= 4 ? [nextSlice[0]] : nextSlice;
+        const slice = (i === idx ? leadingSpace : '') + actualSlice.join('');
         const bytes = utf8ByteLength(slice);
         tokens.push({
           id: stableTokenId(slice),
           text: slice,
           bytes,
-          chars: Array.from(slice).length,
+          chars: segmentGraphemes(slice).length,
           kind: 'multibyte',
           reason:
             bytes >= 4
               ? `Takes ${bytes} UTF-8 bytes! Emojis and non-English scripts often need extra tokens compared to plain English.`
               : `Accented or non-Latin characters use ${bytes} UTF-8 bytes.`,
         });
+        i += actualSlice.length;
       }
       continue;
     }
@@ -258,7 +315,7 @@ function tokenizeText(input: string): TokenPiece[] {
       id: stableTokenId(chunk),
       text: chunk,
       bytes: utf8ByteLength(chunk),
-      chars: chunk.length,
+      chars: segmentGraphemes(chunk).length,
       kind: 'punct',
       reason: 'Punctuation and symbols are usually separate tokens.',
     });
@@ -292,8 +349,18 @@ const CONTEXT_MODELS: ContextModelOption[] = [
   { id: '1m', label: '1M (Gemini 2.5)', windowTokens: 1000000, approxPages: '~1,500 pages', tagline: 'Giant conference table' },
 ];
 
+function getSliderMaxForModel(windowTokens: number): number {
+  return Math.ceil((windowTokens * 1.4) / 500) * 500;
+}
+
 function formatVisibleToken(text: string): string {
-  return text.replace(/\n/g, '↵').replace(/ /g, '·');
+  return text
+    .replace(/\r\n/g, '⏎')
+    .replace(/\r/g, '␍')
+    .replace(/\n/g, '↵')
+    .replace(/\t/g, '⇥')
+    .replace(/\u00A0/g, '⍽')
+    .replace(/ /g, '·');
 }
 
 export const TokenizerLab: React.FC<LabProps> = ({
@@ -302,6 +369,9 @@ export const TokenizerLab: React.FC<LabProps> = ({
   apiConfig,
   onOpenSettings,
 }) => {
+  const labMeta = getLabMetadataById('tokenizer');
+  const xpReward = labMeta?.xpReward ?? 75;
+
   const [text, setText] = useState<string>(PRESETS[0].text);
   const [activePreset, setActivePreset] = useState<string>(PRESETS[0].id);
   const [selectedTokenIndex, setSelectedTokenIndex] = useState<number | null>(null);
@@ -322,40 +392,100 @@ export const TokenizerLab: React.FC<LabProps> = ({
   const [liveLoading, setLiveLoading] = useState<boolean>(false);
   const [liveError, setLiveError] = useState<string | null>(null);
 
+  const mountedRef = useRef<boolean>(true);
+  const liveReqIdRef = useRef<number>(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const tokens = useMemo(() => tokenizeText(text), [text]);
-  const totalChars = text.length;
+  const totalChars = useMemo(() => segmentGraphemes(text).length, [text]);
   const totalBytes = useMemo(() => utf8ByteLength(text), [text]);
   const charsPerToken = tokens.length > 0 ? (totalChars / tokens.length).toFixed(2) : '0.00';
 
   const activeTokenIdx = hoveredTokenIndex ?? selectedTokenIndex;
-  const inspectedPiece = activeTokenIdx !== null ? tokens[activeTokenIdx] : null;
+  const inspectedPiece =
+    activeTokenIdx !== null && activeTokenIdx < tokens.length ? tokens[activeTokenIdx] : null;
 
   const selectedModel =
     CONTEXT_MODELS.find((m) => m.id === modelId) || CONTEXT_MODELS[1];
   const systemPromptTokens = 1500;
   const currentReplyTokens = 1200;
-  const totalUsedTokens =
-    systemPromptTokens + attachedDocsTokens + conversationTokens + currentReplyTokens;
-  const overflowTokens = Math.max(0, totalUsedTokens - selectedModel.windowTokens);
-  const usedPct = Math.min(
-    100,
-    Math.round((totalUsedTokens / selectedModel.windowTokens) * 100)
-  );
-  const droppedMessages = overflowTokens > 0 ? Math.max(1, Math.ceil(overflowTokens / 650)) : 0;
 
-  const sliderMax = selectedModel.windowTokens === 1000000 ? 1200000 : Math.min(260000, Math.round(selectedModel.windowTokens * 1.6));
+  // Sequential desk allocation: rules -> currentPrompt -> attachedDocs -> conversation
+  // Guarantees: onDeskTokens + overflowTokens === totalUsedTokens ALWAYS!
+  const deskAlloc = useMemo(() => {
+    const cap = selectedModel.windowTokens;
+    let remaining = cap;
+
+    const onDeskSystem = Math.min(systemPromptTokens, remaining);
+    remaining -= onDeskSystem;
+
+    const onDeskCurrent = Math.min(currentReplyTokens, remaining);
+    remaining -= onDeskCurrent;
+
+    const onDeskDocs = Math.min(attachedDocsTokens, remaining);
+    remaining -= onDeskDocs;
+
+    const onDeskConversation = Math.min(conversationTokens, remaining);
+    remaining -= onDeskConversation;
+
+    const totalUsedTokens =
+      systemPromptTokens + attachedDocsTokens + conversationTokens + currentReplyTokens;
+    const onDeskTokens = onDeskSystem + onDeskCurrent + onDeskDocs + onDeskConversation;
+    const overflowTokens = totalUsedTokens - onDeskTokens;
+    const droppedDocsTokens = attachedDocsTokens - onDeskDocs;
+    const droppedConversationTokens = conversationTokens - onDeskConversation;
+    const droppedMessages =
+      droppedConversationTokens > 0
+        ? Math.max(1, Math.ceil(droppedConversationTokens / 650))
+        : 0;
+    const usedPct = Math.min(100, Math.round((totalUsedTokens / cap) * 100));
+
+    return {
+      onDeskSystem,
+      onDeskCurrent,
+      onDeskDocs,
+      onDeskConversation,
+      totalUsedTokens,
+      onDeskTokens,
+      overflowTokens,
+      droppedDocsTokens,
+      droppedConversationTokens,
+      droppedMessages,
+      usedPct,
+    };
+  }, [selectedModel.windowTokens, attachedDocsTokens, conversationTokens]);
+
+  const sliderMax = getSliderMaxForModel(selectedModel.windowTokens);
+  const barScaleDenominator = Math.max(selectedModel.windowTokens, deskAlloc.totalUsedTokens, 1);
 
   const handleSelectPreset = (preset: PresetItem) => {
     setText(preset.text);
     setActivePreset(preset.id);
     setSelectedTokenIndex(null);
+    setHoveredTokenIndex(null);
     setTriedEditor(true);
   };
 
   const handleTextChange = (val: string) => {
     setText(val);
     setActivePreset('custom');
+    setSelectedTokenIndex(null);
+    setHoveredTokenIndex(null);
     setTriedEditor(true);
+  };
+
+  const handleSwitchModel = (m: ContextModelOption) => {
+    const nextMax = getSliderMaxForModel(m.windowTokens);
+    setModelId(m.id);
+    setTestedDesk(true);
+    setConversationTokens((prev) => Math.min(prev, nextMax));
+    setAttachedDocsTokens((prev) => Math.min(prev, nextMax));
   };
 
   const handleAskLiveAi = async () => {
@@ -363,20 +493,29 @@ export const TokenizerLab: React.FC<LabProps> = ({
       onOpenSettings();
       return;
     }
+    if (!text.trim() || liveLoading) return;
+
+    const reqId = liveReqIdRef.current + 1;
+    liveReqIdRef.current = reqId;
     setLiveLoading(true);
     setLiveError(null);
     setLiveAnswer(null);
+
     const req = buildProviderCallRequest(
       apiConfig,
       `Explain in 2 short beginner-friendly sentences why tokenizing this text matters:\n"${text.slice(0, 220)}"`,
       'You are a warm, plain-English AI teacher for complete beginners.'
     );
     const res = await testProviderCall(req);
+    if (!mountedRef.current || liveReqIdRef.current !== reqId) return;
+
     setLiveLoading(false);
     if (res.ok && res.text) {
       setLiveAnswer(
         `${res.text.trim()}${
-          res.inputTokens ? `\n\n(Real API usage: ${res.inputTokens} input tokens, ${res.outputTokens ?? '?'} output tokens)` : ''
+          res.inputTokens !== undefined
+            ? `\n\n(Real API usage: ${res.inputTokens} input tokens, ${res.outputTokens ?? '?'} output tokens)`
+            : ''
         }`
       );
     } else {
@@ -403,14 +542,18 @@ export const TokenizerLab: React.FC<LabProps> = ({
   ];
 
   const isCompleted = completedLabs.includes('tokenizer');
+  const liveReady = isByokReady(apiConfig);
 
   return (
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <LabHeader
         badge="Lab 1 • Foundations"
-        title="Tokenizer & Context Window Playground"
-        subtitle="See how AI actually slices your words into numbered chunks (tokens) and what happens when its working desk overflows."
-        xpReward={75}
+        title={labMeta?.title ?? 'Token & Context Playground'}
+        subtitle={
+          labMeta?.subtitle ??
+          'See how AI actually slices your words into numbered chunks (tokens) and what happens when its working desk overflows.'
+        }
+        xpReward={xpReward}
         isCompleted={isCompleted}
         apiConfig={apiConfig}
         onOpenSettings={onOpenSettings}
@@ -420,7 +563,7 @@ export const TokenizerLab: React.FC<LabProps> = ({
 
       <MissionChecklist
         labId="tokenizer"
-        xpReward={75}
+        xpReward={xpReward}
         steps={missionSteps}
         completedLabs={completedLabs}
         onCompleteLab={onCompleteLab}
@@ -442,7 +585,7 @@ export const TokenizerLab: React.FC<LabProps> = ({
           <button
             type="button"
             onClick={handleAskLiveAi}
-            disabled={liveLoading}
+            disabled={liveLoading || (liveReady && !text.trim())}
             className="inline-flex items-center gap-1.5 self-start rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 transition-colors hover:bg-emerald-100 disabled:opacity-60 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 dark:hover:bg-emerald-900/60"
           >
             {liveLoading ? (
@@ -450,9 +593,7 @@ export const TokenizerLab: React.FC<LabProps> = ({
             ) : (
               <Send className="h-3.5 w-3.5" />
             )}
-            {isByokReady(apiConfig)
-              ? 'Test Token Count on Live AI'
-              : 'Connect Live AI (Optional)'}
+            {liveReady ? 'Test Token Count on Live AI' : 'Connect Live AI (Optional)'}
           </button>
         </div>
 
@@ -462,6 +603,7 @@ export const TokenizerLab: React.FC<LabProps> = ({
             <button
               key={preset.id}
               type="button"
+              aria-pressed={activePreset === preset.id}
               onClick={() => handleSelectPreset(preset)}
               className={`rounded-xl border px-3 py-1.5 text-xs font-semibold transition-all ${
                 activePreset === preset.id
@@ -533,7 +675,7 @@ export const TokenizerLab: React.FC<LabProps> = ({
                 How AI sees your text ({tokens.length} colored chunks)
               </span>
               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                · = space • ↵ = newline
+                · = space • ⇥ = tab • ↵ = newline
               </span>
             </div>
 
@@ -632,7 +774,7 @@ export const TokenizerLab: React.FC<LabProps> = ({
                 <code className="rounded bg-amber-200/60 px-1 font-mono dark:bg-amber-900/70">
                   [45128, 924, 584]
                 </code>{' '}
-                representing <code className="font-mono">straw</code> + <code className="font-mono">ber</code> +{' '}
+                representing <code className="font-mono">·straw</code> + <code className="font-mono">ber</code> +{' '}
                 <code className="font-mono">ry</code>. That makes AI super fast at reading ideas, but slightly clumsy at spelling games unless it slows down to spell words out!
               </p>
             </div>
@@ -665,13 +807,8 @@ export const TokenizerLab: React.FC<LabProps> = ({
               <button
                 key={m.id}
                 type="button"
-                onClick={() => {
-                  setModelId(m.id);
-                  setTestedDesk(true);
-                  if (m.windowTokens === 8000 && conversationTokens > 14000) {
-                    setConversationTokens(10000);
-                  }
-                }}
+                aria-pressed={active}
+                onClick={() => handleSwitchModel(m)}
                 className={`rounded-xl border p-3 text-left transition-all ${
                   active
                     ? 'border-blue-500 bg-blue-50 shadow-sm ring-1 ring-blue-500 dark:border-blue-400 dark:bg-blue-950/60'
@@ -765,6 +902,7 @@ export const TokenizerLab: React.FC<LabProps> = ({
                   <button
                     key={opt.label}
                     type="button"
+                    aria-pressed={attachedDocsTokens === opt.tokens}
                     onClick={() => {
                       setAttachedDocsTokens(opt.tokens);
                       setTestedDesk(true);
@@ -786,35 +924,39 @@ export const TokenizerLab: React.FC<LabProps> = ({
 
             <div
               className={`rounded-xl border p-3.5 text-xs ${
-                overflowTokens > 0
+                deskAlloc.overflowTokens > 0
                   ? 'border-rose-300 bg-rose-50 text-rose-900 dark:border-rose-800 dark:bg-rose-950/50 dark:text-rose-200'
-                  : usedPct > 75
+                  : deskAlloc.usedPct > 75
                     ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-200'
                     : 'border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200'
               }`}
             >
               <div className="flex items-center gap-1.5 font-bold">
-                {overflowTokens > 0 ? (
+                {deskAlloc.overflowTokens > 0 ? (
                   <>
                     <AlertTriangle className="h-4 w-4 shrink-0" />
-                    Desk Overflow! (~{droppedMessages} early messages fell off!)
+                    Desk Overflow! (
+                    {deskAlloc.droppedMessages > 0
+                      ? `~${deskAlloc.droppedMessages} early chat turns fell off`
+                      : `${deskAlloc.overflowTokens.toLocaleString()} tokens exceeded capacity`}
+                    )
                   </>
-                ) : usedPct > 75 ? (
+                ) : deskAlloc.usedPct > 75 ? (
                   <>
                     <Info className="h-4 w-4 shrink-0" />
-                    Desk is getting crowded ({usedPct}% full)
+                    Desk is getting crowded ({deskAlloc.usedPct}% full)
                   </>
                 ) : (
                   <>
                     <BookOpen className="h-4 w-4 shrink-0" />
-                    Plenty of room on the desk ({usedPct}% full)
+                    Plenty of room on the desk ({deskAlloc.usedPct}% full)
                   </>
                 )}
               </div>
               <p className="mt-1 leading-relaxed">
-                {overflowTokens > 0
-                  ? `You're trying to fit ${totalUsedTokens.toLocaleString()} tokens onto a ${selectedModel.windowTokens.toLocaleString()}-token desk. The oldest ${overflowTokens.toLocaleString()} tokens slide off the edge — that's why AI suddenly "forgets" your first instructions! Fix it by starting a fresh chat or running /compact.`
-                  : usedPct > 75
+                {deskAlloc.overflowTokens > 0
+                  ? `You're trying to fit ${deskAlloc.totalUsedTokens.toLocaleString()} tokens onto a ${selectedModel.windowTokens.toLocaleString()}-token desk. ${deskAlloc.onDeskTokens.toLocaleString()} tokens stay on the desk while ${deskAlloc.overflowTokens.toLocaleString()} tokens slide off the edge — fix it by starting a fresh chat or running /compact.`
+                  : deskAlloc.usedPct > 75
                     ? 'AI can still see everything, but long cluttered desks can make models less focused. Summarizing or starting a clean topic helps.'
                     : 'AI can clearly see your system rules, attached files, and full conversation history at the same time.'}
               </p>
@@ -827,72 +969,62 @@ export const TokenizerLab: React.FC<LabProps> = ({
               <div className="flex items-center justify-between text-xs font-semibold text-slate-600 dark:text-slate-300">
                 <span>AI&apos;S WORKING DESK ({selectedModel.label})</span>
                 <span className="font-mono">
-                  {totalUsedTokens.toLocaleString()} / {selectedModel.windowTokens.toLocaleString()} tokens
+                  {deskAlloc.totalUsedTokens.toLocaleString()} / {selectedModel.windowTokens.toLocaleString()} tokens
                 </span>
               </div>
 
               {/* Stacked Desk Bar */}
               <div className="mt-3 flex h-12 w-full overflow-hidden rounded-xl border border-slate-300 bg-white shadow-inner dark:border-slate-700 dark:bg-slate-900">
-                {/* System rules */}
-                <div
-                  style={{
-                    width: `${Math.max(4, Math.min(100, (systemPromptTokens / Math.max(selectedModel.windowTokens, totalUsedTokens)) * 100))}%`,
-                  }}
-                  title={`System Instructions: ${systemPromptTokens.toLocaleString()} tokens`}
-                  className="flex items-center justify-center bg-amber-400/90 px-1 text-[10px] font-bold text-amber-950 transition-all"
-                >
-                  Rules
-                </div>
-                {/* Attached Docs */}
-                {attachedDocsTokens > 0 && (
+                {deskAlloc.onDeskSystem > 0 && (
                   <div
                     style={{
-                      width: `${Math.max(5, Math.min(100, (attachedDocsTokens / Math.max(selectedModel.windowTokens, totalUsedTokens)) * 100))}%`,
+                      width: `${Math.max(4, (deskAlloc.onDeskSystem / barScaleDenominator) * 100)}%`,
                     }}
-                    title={`Attached Docs: ${attachedDocsTokens.toLocaleString()} tokens`}
+                    title={`System Instructions: ${deskAlloc.onDeskSystem.toLocaleString()} tokens`}
+                    className="flex items-center justify-center bg-amber-400/90 px-1 text-[10px] font-bold text-amber-950 transition-all"
+                  >
+                    Rules
+                  </div>
+                )}
+                {deskAlloc.onDeskDocs > 0 && (
+                  <div
+                    style={{
+                      width: `${Math.max(5, (deskAlloc.onDeskDocs / barScaleDenominator) * 100)}%`,
+                    }}
+                    title={`Attached Docs on desk: ${deskAlloc.onDeskDocs.toLocaleString()} tokens`}
                     className="flex items-center justify-center bg-violet-500 px-1 text-[10px] font-bold text-white transition-all"
                   >
                     Docs
                   </div>
                 )}
-                {/* Chat history that fits */}
-                <div
-                  style={{
-                    width: `${Math.max(
-                      6,
-                      Math.min(
-                        100,
-                        (Math.max(0, conversationTokens - overflowTokens) /
-                          Math.max(selectedModel.windowTokens, totalUsedTokens)) *
-                          100
-                      )
-                    )}%`,
-                  }}
-                  title="Chat history visible on desk"
-                  className="flex items-center justify-center bg-blue-500 px-1 text-[10px] font-bold text-white transition-all"
-                >
-                  Chat History
-                </div>
-                {/* Current prompt + reply */}
-                <div
-                  style={{
-                    width: `${Math.max(4, Math.min(100, (currentReplyTokens / Math.max(selectedModel.windowTokens, totalUsedTokens)) * 100))}%`,
-                  }}
-                  title="Current message & AI reply"
-                  className="flex items-center justify-center bg-emerald-500 px-1 text-[10px] font-bold text-white transition-all"
-                >
-                  Now
-                </div>
-                {/* Overflow region */}
-                {overflowTokens > 0 && (
+                {deskAlloc.onDeskConversation > 0 && (
                   <div
                     style={{
-                      width: `${Math.max(
-                        10,
-                        (overflowTokens / totalUsedTokens) * 100
-                      )}%`,
+                      width: `${Math.max(6, (deskAlloc.onDeskConversation / barScaleDenominator) * 100)}%`,
                     }}
-                    title={`Overflow: ${overflowTokens.toLocaleString()} tokens fell off!`}
+                    title={`Chat history on desk: ${deskAlloc.onDeskConversation.toLocaleString()} tokens`}
+                    className="flex items-center justify-center bg-blue-500 px-1 text-[10px] font-bold text-white transition-all"
+                  >
+                    Chat
+                  </div>
+                )}
+                {deskAlloc.onDeskCurrent > 0 && (
+                  <div
+                    style={{
+                      width: `${Math.max(4, (deskAlloc.onDeskCurrent / barScaleDenominator) * 100)}%`,
+                    }}
+                    title={`Current message & reply: ${deskAlloc.onDeskCurrent.toLocaleString()} tokens`}
+                    className="flex items-center justify-center bg-emerald-500 px-1 text-[10px] font-bold text-white transition-all"
+                  >
+                    Now
+                  </div>
+                )}
+                {deskAlloc.overflowTokens > 0 && (
+                  <div
+                    style={{
+                      width: `${Math.max(10, (deskAlloc.overflowTokens / barScaleDenominator) * 100)}%`,
+                    }}
+                    title={`Overflow: ${deskAlloc.overflowTokens.toLocaleString()} tokens fell off!`}
                     className="flex items-center justify-center bg-rose-500 px-1 text-[10px] font-bold text-white transition-all"
                   >
                     FELL OFF!
@@ -903,61 +1035,85 @@ export const TokenizerLab: React.FC<LabProps> = ({
               {/* Desk Item Cards */}
               <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
                 <div className="rounded-xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900">
-                  <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
-                    <FileText className="h-4 w-4 text-emerald-500" />
-                    On the Desk (AI remembers)
+                  <div className="flex items-center justify-between text-xs font-bold text-slate-900 dark:text-white">
+                    <span className="flex items-center gap-2">
+                      <FileText className="h-4 w-4 text-emerald-500" />
+                      On the Desk (AI remembers)
+                    </span>
+                    <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400">
+                      {deskAlloc.onDeskTokens.toLocaleString()}
+                    </span>
                   </div>
                   <ul className="mt-2 space-y-1 text-xs text-slate-600 dark:text-slate-300">
                     <li className="flex items-center justify-between">
                       <span>📌 System Rules</span>
-                      <span className="font-mono text-[11px]">{systemPromptTokens.toLocaleString()}</span>
+                      <span className="font-mono text-[11px]">{deskAlloc.onDeskSystem.toLocaleString()}</span>
+                    </li>
+                    <li className="flex items-center justify-between">
+                      <span>✨ Current Question + Reply</span>
+                      <span className="font-mono text-[11px]">{deskAlloc.onDeskCurrent.toLocaleString()}</span>
                     </li>
                     <li className="flex items-center justify-between">
                       <span>📎 Attached Files</span>
-                      <span className="font-mono text-[11px]">{attachedDocsTokens.toLocaleString()}</span>
+                      <span className="font-mono text-[11px]">
+                        {deskAlloc.onDeskDocs.toLocaleString()}
+                        {deskAlloc.droppedDocsTokens > 0
+                          ? ` / ${attachedDocsTokens.toLocaleString()}`
+                          : ''}
+                      </span>
                     </li>
                     <li className="flex items-center justify-between">
                       <span>💬 Recent Messages</span>
                       <span className="font-mono text-[11px]">
-                        {Math.max(0, conversationTokens - overflowTokens).toLocaleString()}
+                        {deskAlloc.onDeskConversation.toLocaleString()}
                       </span>
-                    </li>
-                    <li className="flex items-center justify-between">
-                      <span>✨ Current Question + Reply</span>
-                      <span className="font-mono text-[11px]">{currentReplyTokens.toLocaleString()}</span>
                     </li>
                   </ul>
                 </div>
 
                 <div
                   className={`rounded-xl border p-3 transition-all ${
-                    overflowTokens > 0
+                    deskAlloc.overflowTokens > 0
                       ? 'border-rose-300 bg-rose-50 dark:border-rose-800 dark:bg-rose-950/40'
                       : 'border-slate-200 bg-white/60 dark:border-slate-800 dark:bg-slate-900/50'
                   }`}
                 >
                   <div
-                    className={`flex items-center gap-2 text-xs font-bold ${
-                      overflowTokens > 0
+                    className={`flex items-center justify-between text-xs font-bold ${
+                      deskAlloc.overflowTokens > 0
                         ? 'text-rose-700 dark:text-rose-300'
                         : 'text-slate-500 dark:text-slate-400'
                     }`}
                   >
-                    <AlertTriangle className="h-4 w-4" />
-                    Fallen Off the Desk (Forgotten)
+                    <span className="flex items-center gap-2">
+                      <AlertTriangle className="h-4 w-4" />
+                      Fallen Off the Desk (Forgotten)
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      {deskAlloc.overflowTokens.toLocaleString()}
+                    </span>
                   </div>
-                  {overflowTokens > 0 ? (
+                  {deskAlloc.overflowTokens > 0 ? (
                     <div className="mt-2 space-y-1.5 text-xs text-rose-800 dark:text-rose-200">
                       <p className="font-mono font-semibold">
-                        {overflowTokens.toLocaleString()} tokens pushed off!
+                        {deskAlloc.overflowTokens.toLocaleString()} tokens pushed off!
                       </p>
                       <div className="space-y-1">
-                        <div className="rounded-md bg-rose-200/70 px-2 py-1 text-[11px] line-through dark:bg-rose-900/60">
-                          Turn 1: &quot;Remember my brand tone is warm...&quot;
-                        </div>
-                        {droppedMessages > 1 && (
+                        {deskAlloc.droppedMessages > 0 && (
+                          <>
+                            <div className="rounded-md bg-rose-200/70 px-2 py-1 text-[11px] line-through dark:bg-rose-900/60">
+                              Turn 1: &quot;Remember my brand tone is warm...&quot;
+                            </div>
+                            {deskAlloc.droppedMessages > 1 && (
+                              <div className="rounded-md bg-rose-200/70 px-2 py-1 text-[11px] line-through dark:bg-rose-900/60">
+                                Turns 2–{deskAlloc.droppedMessages}: Earlier project decisions...
+                              </div>
+                            )}
+                          </>
+                        )}
+                        {deskAlloc.droppedDocsTokens > 0 && (
                           <div className="rounded-md bg-rose-200/70 px-2 py-1 text-[11px] line-through dark:bg-rose-900/60">
-                            Turns 2–{droppedMessages}: Earlier project decisions...
+                            Attached Files: {deskAlloc.droppedDocsTokens.toLocaleString()} tokens truncated
                           </div>
                         )}
                       </div>

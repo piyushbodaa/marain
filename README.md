@@ -2,7 +2,7 @@
 
 **Marain** is a mastery-first, offline-first AI learning suite inspired by **Zerodha Varsity** (calm, editorial, jargon-free chapters) and **Duolingo** (practice drills, daily XP goals, and streaks) — built for complete beginners with **zero coding background**.
 
-Go from *"What even is an LLM?"* to understanding tokens, context windows, AI credits, API keys, harnesses, MCP, terminal AI, and **building and shipping your first real Website and App with AI** (CEFR A1 → C2).
+Go from *"What even is an LLM?"* to understanding tokens, context windows, AI credits, API keys, harnesses, MCP, terminal AI, and **building and shipping your first real Website and App with AI** (CEFR A0 → C2).
 
 - **Website:** [https://marain.fun](https://marain.fun) *(Android currently in internal testing)*
 - **Privacy Policy:** [https://marain.fun/privacy](https://marain.fun/privacy)
@@ -17,29 +17,29 @@ Go from *"What even is an LLM?"* to understanding tokens, context windows, AI cr
 ├── packages/curriculum/   # Single source of truth: 7 units, 28 chapters, 84 drills, 7 Unit Mastery Checks, 50 Phrasebook terms
 ├── apps/android/          # Marain Android App (app.marain.learn) — Kotlin + Jetpack Compose + Material 3 (100% offline)
 ├── apps/marain-web/       # Official public website & Privacy Policy deployed to https://marain.fun
-└── apps/desktop/          # Zero2AI Studio — Desktop Companion (Electron + React + TS + Vite + Tailwind) with 6 hands-on labs
+└── apps/desktop/          # Marain Studio — Desktop Companion (Electron + React + TS + Vite + Tailwind) with 6 hands-on labs
 ```
 
-### 7 Fluency Units (A1 → C2)
+### 7 Fluency Units (A0 → C2)
 
 | # | Unit | Key Concepts | Hands-On Desktop Lab |
 |---|------|--------------|----------------------|
-| 01 | **What Even Is AI?** | 5-minute phone-only intro: AI vs regular software, LLMs & next-token prediction, model families (Claude, Gemini, GPT, open weights), chat apps vs raw models | Tokenizer & Context Desk |
-| 02 | **Tokens, Context & Talking to AI** | Subword tokens, context window ("working desk"), system prompts & temperature, hallucinations & verification | Tokenizer & Context Desk |
-| 03 | **AI Credits, Pricing & API Keys** | $20 chat subscriptions vs pay-as-you-go API credits, API keys, `.env` safety, free local models (Ollama) | API Keys & Credits Lab |
+| 01 | **What Even Is AI?** | 5-minute phone-only intro: AI vs regular software, LLMs & next-token prediction, model families (Claude, Gemini, GPT, open weights), chat apps vs raw models | None (phone-only) |
+| 02 | **Tokens, Context & Talking to AI** | Subword tokens, context window ("working desk"), system prompts & temperature, hallucinations & verification | Token & Context Playground |
+| 03 | **AI Credits, Pricing & API Keys** | $20 chat subscriptions vs pay-as-you-go API credits, API keys, `.env` safety, free local models (Ollama) | API Keys & AI Credits Lab |
 | 04 | **AI Harnesses, Tools & Agents** | Model vs Harness ("engine vs car"), tool calling & MCP, agent loops, `CLAUDE.md` rules & skills | Harness & Agent Simulator |
 | 05 | **Using Claude Code & AI CLIs** | Fear-free terminal basics, Claude Code CLI, reviewing diffs & undoing safely with Git, `/compact` | Claude Code CLI Dojo |
 | 06 | **Build a Website with AI** | HTML/CSS/JS basics, mini-specs vs vague prompts, iterating live, publishing online for free | Website Builder Studio |
-| 07 | **Build an App with AI** | Websites vs stateful apps, MVP steps, debugging errors without knowing code, backups & shipping | App Builder Studio |
+| 07 | **Build an App with AI** | Websites vs stateful apps, MVP steps, debugging errors without knowing code, backups & shipping | App Builder & Debug Studio |
 
 ---
 
 ## 1. Android Mobile App — Marain (`apps/android/`)
 
-**Marain** (`app.marain.learn`, v1.2.0) is a native, **100% offline** Android app built with **Kotlin, Jetpack Compose, and Material 3**:
+**Marain** (`app.marain.learn`, v1.2.2 / versionCode 6) is a native, **100% offline** Android app built with **Kotlin, Jetpack Compose, and Material 3**:
 
 - **Mastery-First Learning**: Crisp 5-minute phone-only Unit 1 plus practical **Unit Mastery Checks** across all 7 units.
-- **CEFR A1 → C2 Unlocked by Mastery**: Fluency milestones unlock when you prove understanding, while XP, daily 50 XP goals, and streaks track daily practice.
+- **CEFR A0 → C2 Unlocked by Mastery**: Learners start at A0 Newcomer and unlock A1–C2 fluency milestones by proving understanding, while XP, daily 50 XP goals, and streaks track daily practice.
 - **84 Balanced Practice Drills & 50-Term Phrasebook**: Instant plain-English explanations, searchable AI dictionary, and tap-to-flip flashcards.
 - **WCAG AA Editorial Reading Themes**: Lora serif & Plus Jakarta Sans typography in Light Paper, Warm Sepia, and Dark Obsidian with S / M / L font sizing.
 - **Private by Design**: Zero `INTERNET` permission, zero ads, zero trackers, local-only `SharedPreferences` storage, and disabled Android cloud/device-to-device backups (`allowBackup="false"`). See [Privacy Policy](https://marain.fun/privacy).
@@ -66,7 +66,7 @@ See [apps/android/PLAY_CONSOLE_UPLOAD.md](apps/android/PLAY_CONSOLE_UPLOAD.md) f
 
 ## 2. Official Website (`apps/marain-web/`)
 
-Static site auto-deployed on Vercel from `main` to **[https://marain.fun](https://marain.fun)**:
+Static site auto-deployed on Vercel from `main` to **[https://marain.fun](https://marain.fun)** with self-hosted fonts and strict HTTP security headers:
 
 - `/` (`index.html`) — Public Marain landing page (no test APKs published)
 - `/privacy` (`privacy.html`) — Public Privacy Policy aligned with the in-app offline Privacy Policy
@@ -74,34 +74,37 @@ Static site auto-deployed on Vercel from `main` to **[https://marain.fun](https:
 
 ---
 
-## 3. Linux Desktop App — Zero2AI Studio (`apps/desktop/`)
+## 3. Desktop Companion App — Marain Studio (`apps/desktop/`)
 
-**Zero2AI Studio** combines the full editorial Reader + Quizzes + AI Glossary with **6 interactive Try & Build Labs**:
+**Marain Studio** combines the full editorial Reader + Quizzes + Unit Mastery Checks + AI Glossary with **6 interactive Try & Build Labs**:
 
-1. **Tokenizer & Context Window Lab** — Live BPE-like token visualizer & visual context "working desk" slider.
+1. **Token & Context Playground** — Live BPE-like token visualizer & visual context "working desk" slider.
 2. **API Keys & AI Credits Lab** — Interactive model pricing calculator, Spot-the-Leaked-Key game, and live/simulated API call inspector.
-3. **AI Harness & Agent Simulator** — Compare a Raw Model vs Model + Harness with step-by-step tool calls and human-in-the-loop approval.
-4. **Claude Code CLI Dojo** — Safe beginner terminal missions + real Linux sandbox restricted to `~/Zero2AI-Projects`.
-5. **Website Builder Studio** — Structured prompt builder, live desktop/mobile preview, iterative AI edits, plain-English code explanations, and one-click export to `~/Zero2AI-Projects/`.
-6. **App Builder Studio** — Build interactive stateful mini-apps, try the "Debug Like a Pro" bug-fix challenge, and export standalone working apps to disk.
+3. **Harness & Agent Simulator** — Compare a Raw Model vs Model + Harness with step-by-step tool calls and human-in-the-loop approval.
+4. **Claude Code CLI Dojo** — Safe beginner terminal missions + restricted local sandbox inside `~/Marain-Projects`.
+5. **Website Builder Studio** — Structured prompt builder, live desktop/mobile preview, iterative AI edits, plain-English code explanations, and one-click export to `~/Marain-Projects/`.
+6. **App Builder & Debug Studio** — Build interactive stateful mini-apps, try the "Debug Like a Pro" bug-fix challenge, and export standalone working apps to disk.
 
-> **100% Free Practice Mode by default**: No API key or credit card required. You can optionally switch to **Real AI Mode (BYOK)** in **API & Mode Settings** using Google Gemini, Anthropic Claude, OpenAI, or free local **Ollama**. Your keys stay strictly on your own computer.
+> **100% Free Practice Mode by default**: No API key or credit card required. You can optionally switch to **Real AI Mode (BYOK)** in **API & Mode Settings** using Google Gemini, Anthropic Claude, OpenAI, or free local **Ollama**. Your keys stay encrypted locally on your own computer via OS keychain (`safeStorage`).
 
 ### Build & Develop the Desktop App from Source
 
-Prerequisites: **Node.js 20+** and **npm**.
+Prerequisites: **Node.js 22.18+** and **npm**.
 
 ```bash
-# 1. Build & validate the shared curriculum
+# 1. Build, type-check & validate the shared curriculum
 npm run build:curriculum
 npm run test:curriculum
 
-# 2. Install desktop dependencies and sync curriculum.json
+# 2. Install desktop dependencies and sync curriculum.json (Desktop + Android)
 cd apps/desktop
 npm install
-npm run sync-curriculum
+cd ../..
+npm run sync:curriculum
+npm run typecheck:curriculum
 
 # 3. Run in development mode (Vite + Electron)
+cd apps/desktop
 npm run dev
 
 # Or preview the renderer in a regular browser
@@ -118,8 +121,8 @@ npm run package:linux
 
 `apps/desktop/package.json` configures `electron-builder` targets for macOS (`dmg`, `zip`) and Windows (`nsis`, `portable`). On a macOS or Windows host, run:
 ```bash
-npx electron-builder --mac
-npx electron-builder --win
+npm run package:mac
+npm run package:win
 ```
 
 ---
@@ -130,8 +133,9 @@ All educational content is authored once in `packages/curriculum/` and compiled 
 
 ```bash
 cd packages/curriculum
-npm run build   # Generates dist/curriculum.json
-npm test        # Validates 7 modules, >=28 chapters, quizzes, mastery checks, glossary terms, and 6 lab links
+npm run build      # Generates dist/curriculum.json
+npm run typecheck  # Runs strict TypeScript checks on src/
+npm test           # Validates freshness, 7 modules, 28 chapters, quizzes, mastery checks, glossary terms, markdown & 6 labs
 ```
 
 ---

@@ -134,16 +134,19 @@ object ProgressEngine {
     val fraction = ((wholeUnitsInSpan.toFloat() + partialUnitProgress) / spanUnits.toFloat())
       .coerceIn(0f, 0.95f)
 
+    val nextCheck = nextUnmasteredModule?.masteryCheck
+    val nextModuleHasCheck = nextCheck?.questions?.isNotEmpty() == true
     val requirementLabel = when {
-      unitsRemaining == 1 && nextUnmasteredModule != null -> {
-        val passPct = nextUnmasteredModule.masteryCheck?.passingScorePercent
-          ?: (DEFAULT_MASTERY_PASS_THRESHOLD * 100.0).roundToInt()
+      unitsRemaining == 1 && nextUnmasteredModule != null && nextModuleHasCheck -> {
+        val passPct = nextCheck.passingScorePercent
         if (isUnitLessonsMastered(state, nextUnmasteredModule)) {
           "Ready: Pass Unit ${nextUnmasteredModule.number} Mastery Check (≥$passPct%) to reach ${nextTier.cefrCode}"
         } else {
           "Pass Unit ${nextUnmasteredModule.number} Mastery Check (≥$passPct%) to reach ${nextTier.cefrCode}"
         }
       }
+      unitsRemaining == 1 && nextUnmasteredModule != null ->
+        "Complete Unit ${nextUnmasteredModule.number} lessons to reach ${nextTier.cefrCode}"
       unitsRemaining == 1 -> "Master 1 more unit to reach ${nextTier.cefrCode}"
       else -> "Master $unitsRemaining more units to reach ${nextTier.cefrCode}"
     }
@@ -187,9 +190,10 @@ object ProgressEngine {
     chapterId: String,
     todayEpochDay: Long,
   ): UserProgress {
-    val alreadyRead = chapterId in state.completedChapterIds
-    val bonusXp = if (alreadyRead) 0 else READ_CHAPTER_XP
-    val withActivity = applyXpAndStreak(state, bonusXp, todayEpochDay)
+    if (chapterId in state.completedChapterIds) {
+      return state.copy(lastOpenedChapterId = chapterId)
+    }
+    val withActivity = applyXpAndStreak(state, READ_CHAPTER_XP, todayEpochDay)
     return withActivity.copy(
       completedChapterIds = state.completedChapterIds + chapterId,
       lastOpenedChapterId = chapterId,
@@ -212,18 +216,40 @@ object ProgressEngine {
     todayEpochDay: Long,
     maxCombo: Int = 0,
   ): QuizCompletionOutcome {
-    val clampedTotal = max(1, totalQuestions)
+    if (totalQuestions <= 0) {
+      return QuizCompletionOutcome(
+        updatedProgress = state,
+        xpEarned = 0,
+        comboBonusXp = 0,
+        maxCombo = 0,
+        isFirstQuizCompletion = false,
+        isPerfectScore = false,
+        passed = false,
+        passingScorePercent = LESSON_PASS_PERCENT,
+        correctCount = 0,
+        totalQuestions = 0,
+        accuracyPercent = 0,
+        updatedStreakDays = effectiveStreakDays(state, todayEpochDay),
+      )
+    }
+
+    val clampedTotal = totalQuestions
     val clampedCorrect = correctCount.coerceIn(0, clampedTotal)
     val clampedCombo = maxCombo.coerceIn(0, clampedCorrect)
     val accuracyPercent = ((clampedCorrect.toDouble() / clampedTotal.toDouble()) * 100.0).roundToInt()
     val passed = accuracyPercent >= LESSON_PASS_PERCENT
     val isPerfect = clampedCorrect == clampedTotal
 
-    val wasAlreadyPassed = isChapterMastered(state, chapterId)
-    val isFirstPass = passed && !wasAlreadyPassed
     val previousBest = state.quizBestScores[chapterId] ?: 0
     val previousBestPercent = state.quizBestPercents[chapterId] ?: 0
-    val wasAlreadyPerfect = previousBest >= clampedTotal && wasAlreadyPassed
+    val inferredPrevPercent = state.quizBestPercents[chapterId]
+      ?: state.quizBestScores[chapterId]?.let {
+        ((it.coerceIn(0, clampedTotal).toDouble() / clampedTotal.toDouble()) * 100.0).roundToInt()
+      }
+    val wasAlreadyPassed = chapterId in state.completedQuizChapterIds &&
+      (inferredPrevPercent == null || inferredPrevPercent >= LESSON_PASS_PERCENT)
+    val isFirstPass = passed && !wasAlreadyPassed
+    val wasAlreadyPerfect = wasAlreadyPassed && (inferredPrevPercent ?: 0) >= 100
 
     val newlyImprovedCorrect = max(0, clampedCorrect - previousBest)
     val correctAnswerXp = newlyImprovedCorrect * CORRECT_ANSWER_XP
@@ -257,6 +283,11 @@ object ProgressEngine {
     } else {
       state.completedQuizChapterIds
     }
+    val updatedBestCombo = if (passed && clampedCombo > 0) {
+      max(state.bestQuizCombo, clampedCombo)
+    } else {
+      state.bestQuizCombo
+    }
 
     val updated = withActivity.copy(
       completedChapterIds = updatedCompletedChapters,
@@ -266,7 +297,7 @@ object ProgressEngine {
       quizBestPercents = state.quizBestPercents + (chapterId to max(previousBestPercent, accuracyPercent)),
       quizTotalAnswered = state.quizTotalAnswered + clampedTotal,
       quizTotalCorrect = state.quizTotalCorrect + clampedCorrect,
-      bestQuizCombo = max(state.bestQuizCombo, clampedCombo),
+      bestQuizCombo = updatedBestCombo,
       lastOpenedChapterId = chapterId,
     )
 
@@ -282,7 +313,7 @@ object ProgressEngine {
       correctCount = clampedCorrect,
       totalQuestions = clampedTotal,
       accuracyPercent = accuracyPercent,
-      updatedStreakDays = updated.currentStreakDays,
+      updatedStreakDays = effectiveStreakDays(updated, todayEpochDay),
     )
   }
 
@@ -303,19 +334,45 @@ object ProgressEngine {
     val masteryCheck = module.masteryCheck
     val threshold = (masteryCheck?.passThreshold ?: DEFAULT_MASTERY_PASS_THRESHOLD).coerceIn(0.0, 1.0)
     val passingScorePercent = (threshold * 100.0).roundToInt()
-    val clampedTotal = max(1, totalQuestions)
+    val previousTier = fluencyRank(state, curriculum).currentTier
+
+    if (totalQuestions <= 0) {
+      return MasteryCheckOutcome(
+        moduleId = module.id,
+        moduleNumber = module.number,
+        updatedProgress = state,
+        passed = false,
+        isFirstPass = false,
+        isPerfectScore = false,
+        correctCount = 0,
+        totalQuestions = 0,
+        minCorrectToPass = 0,
+        accuracyPercent = 0,
+        passingScorePercent = passingScorePercent,
+        xpEarned = 0,
+        updatedStreakDays = effectiveStreakDays(state, todayEpochDay),
+        previousTier = previousTier,
+        newTier = previousTier,
+        unlockedNewTier = false,
+      )
+    }
+
+    val clampedTotal = totalQuestions
     val clampedCorrect = correctCount.coerceIn(0, clampedTotal)
     val minCorrectToPass = ceil(clampedTotal * threshold - 1e-9).toInt().coerceIn(1, clampedTotal)
     val accuracyPercent = ((clampedCorrect.toDouble() / clampedTotal.toDouble()) * 100.0).roundToInt()
     val passed = clampedCorrect >= minCorrectToPass
     val isPerfect = clampedCorrect == clampedTotal
 
-    val previousTier = fluencyRank(state, curriculum).currentTier
     val wasAlreadyPassed = module.id in state.passedMasteryModuleIds
     val isFirstPass = passed && !wasAlreadyPassed
     val previousBestScore = state.masteryBestScores[module.id] ?: 0
     val previousBestPercent = state.masteryBestPercents[module.id] ?: 0
-    val wasAlreadyPerfect = previousBestScore >= clampedTotal && wasAlreadyPassed
+    val inferredPrevMasteryPercent = state.masteryBestPercents[module.id]
+      ?: state.masteryBestScores[module.id]?.let {
+        ((it.coerceIn(0, clampedTotal).toDouble() / clampedTotal.toDouble()) * 100.0).roundToInt()
+      }
+    val wasAlreadyPerfect = wasAlreadyPassed && (inferredPrevMasteryPercent ?: 0) >= 100
 
     val masteryXp = masteryCheck?.xpReward ?: DEFAULT_MASTERY_XP_REWARD
     val earnedXp = when {
@@ -362,7 +419,7 @@ object ProgressEngine {
       accuracyPercent = accuracyPercent,
       passingScorePercent = passingScorePercent,
       xpEarned = earnedXp,
-      updatedStreakDays = updated.currentStreakDays,
+      updatedStreakDays = effectiveStreakDays(updated, todayEpochDay),
       previousTier = previousTier,
       newTier = newTier,
       unlockedNewTier = newTier.level > previousTier.level,
@@ -421,7 +478,8 @@ object ProgressEngine {
 
   fun effectiveStreakDays(state: UserProgress, todayEpochDay: Long): Int {
     val last = state.lastActivityEpochDay ?: return 0
-    return if (todayEpochDay - last <= 1L && last <= todayEpochDay) {
+    val diff = todayEpochDay - last
+    return if (diff in -1L..1L) {
       state.currentStreakDays
     } else {
       0
@@ -487,10 +545,10 @@ object ProgressEngine {
     val isUnitMastered = isUnitMastered(state, module)
     val totalSteps = totalLessons + if (hasMasteryCheck) 1 else 0
     val completedSteps = masteredLessons + if (hasMasteryCheck && isMasteryPassed) 1 else 0
-    val fraction = if (totalSteps > 0) {
-      (completedSteps.toFloat() / totalSteps.toFloat()).coerceIn(0f, 1f)
-    } else {
-      0f
+    val fraction = when {
+      isUnitMastered -> 1f
+      totalSteps > 0 -> (completedSteps.toFloat() / totalSteps.toFloat()).coerceIn(0f, 1f)
+      else -> 0f
     }
 
     return UnitMasteryStatus(
@@ -528,11 +586,14 @@ object ProgressEngine {
     var totalSteps = 0
     var masteredSteps = 0
     ordered.forEach { module ->
-      totalSteps += module.chapters.size
-      masteredSteps += module.chapters.count { isChapterMastered(state, it) }
-      if (module.masteryCheck?.questions?.isNotEmpty() == true) {
-        totalSteps += 1
-        if (module.id in state.passedMasteryModuleIds) {
+      val hasCheck = module.masteryCheck?.questions?.isNotEmpty() == true
+      val moduleSteps = module.chapters.size + if (hasCheck) 1 else 0
+      totalSteps += moduleSteps
+      if (isUnitMastered(state, module)) {
+        masteredSteps += moduleSteps
+      } else {
+        masteredSteps += module.chapters.count { isChapterMastered(state, it) }
+        if (hasCheck && module.id in state.passedMasteryModuleIds) {
           masteredSteps += 1
         }
       }
@@ -626,27 +687,33 @@ object ProgressEngine {
 
     val fallbackModule = orderedModules.first()
     val fallbackChapter = firstOrderedChapter ?: return null
+    val achievedTier = fluencyRank(state, curriculum).currentTier
     return NextLearningAction.AllMastered(
       moduleId = fallbackModule.id,
       moduleNumber = fallbackModule.number,
       reviewChapterId = fallbackChapter.id,
-      ctaLabel = "Review Unit 1",
+      ctaLabel = "Review Unit ${fallbackModule.number}",
       title = "All ${orderedModules.size} Units Mastered",
-      subtitle = "C2 Fluent Builder · Revisit any lesson or mastery check anytime",
+      subtitle = "${achievedTier.cefrCode} ${achievedTier.title} · Revisit any lesson or mastery check anytime",
     )
   }
 
   /**
-   * Resolves what comes immediately after finishing a lesson's practice check:
+   * Resolves what comes immediately after finishing a lesson's practice check, returning null if
+   * the curriculum is empty:
    * - Next lesson in the same unit
-   * - This unit's Mastery Check if that was the final lesson in the unit and the check isn't passed yet
-   * - First lesson of the next unit (or CourseComplete)
+   * - Earlier unmastered lesson in the same unit before routing to Unit Mastery Check
+   * - This unit's Mastery Check once all lessons in the unit are mastered
+   * - First lesson of the next unit (or any remaining unmastered unit before CourseComplete)
    */
-  fun nextStepAfterChapter(
+  fun nextStepAfterChapterOrNull(
     chapterId: String,
     state: UserProgress,
     curriculum: Curriculum,
-  ): NextStepAfterChapter {
+  ): NextStepAfterChapter? {
+    val orderedModules = curriculum.orderedModules()
+    if (orderedModules.isEmpty()) return null
+
     val module = curriculum.findModuleForChapter(chapterId)
     if (module != null) {
       val orderedInModule = module.chapters.sortedBy { it.number }
@@ -654,9 +721,15 @@ object ProgressEngine {
       if (indexInModule >= 0 && indexInModule + 1 < orderedInModule.size) {
         return NextStepAfterChapter.NextLesson(orderedInModule[indexInModule + 1])
       }
-      val masteryCheck = module.masteryCheck
-      if (masteryCheck != null && masteryCheck.questions.isNotEmpty() && !isUnitMastered(state, module)) {
-        return NextStepAfterChapter.UnitMasteryCheck(module)
+      if (!isUnitMastered(state, module)) {
+        val earlierUnmastered = orderedInModule.firstOrNull { !isChapterMastered(state, it) }
+        if (earlierUnmastered != null) {
+          return NextStepAfterChapter.NextLesson(earlierUnmastered)
+        }
+        val masteryCheck = module.masteryCheck
+        if (masteryCheck != null && masteryCheck.questions.isNotEmpty()) {
+          return NextStepAfterChapter.UnitMasteryCheck(module)
+        }
       }
     }
 
@@ -665,8 +738,34 @@ object ProgressEngine {
       return NextStepAfterChapter.NextLesson(nextAcrossCurriculum)
     }
 
-    val lastModule = module ?: curriculum.orderedModules().last()
+    val unmasteredModule = orderedModules.firstOrNull { !isUnitMastered(state, it) }
+    if (unmasteredModule != null) {
+      val unmasteredChapter = unmasteredModule.chapters
+        .sortedBy { it.number }
+        .firstOrNull { !isChapterMastered(state, it) }
+      if (unmasteredChapter != null) {
+        return NextStepAfterChapter.NextLesson(unmasteredChapter)
+      }
+      val mc = unmasteredModule.masteryCheck
+      if (mc != null && mc.questions.isNotEmpty()) {
+        return NextStepAfterChapter.UnitMasteryCheck(unmasteredModule)
+      }
+    }
+
+    val lastModule = module ?: orderedModules.last()
     return NextStepAfterChapter.CourseComplete(lastModule)
+  }
+
+  /**
+   * Non-null wrapper around [nextStepAfterChapterOrNull] for existing call sites.
+   * Prefer [nextStepAfterChapterOrNull] in callers that can gracefully handle an empty curriculum.
+   */
+  fun nextStepAfterChapter(
+    chapterId: String,
+    state: UserProgress,
+    curriculum: Curriculum,
+  ): NextStepAfterChapter = requireNotNull(nextStepAfterChapterOrNull(chapterId, state, curriculum)) {
+    "Cannot resolve next step for an empty curriculum"
   }
 
   fun nextActiveChapter(state: UserProgress, curriculum: Curriculum): Chapter? {
@@ -707,7 +806,9 @@ object ProgressEngine {
     val masteredUnits = masteredUnitsCount(state, curriculum)
     val masteredLessons = masteredLessonsCount(state, curriculum)
     val todayXp = todayXpEarned(state, todayEpochDay)
-    val phrases = state.masteredPhraseIds.size
+    val bestDailyXp = maxOf(state.bestDailyXpEarned, todayXp, state.dailyXpEarned.coerceAtLeast(0))
+    val validGlossaryIds = curriculum.glossary.mapTo(HashSet()) { it.id }
+    val phrases = state.masteredPhraseIds.count { it in validGlossaryIds }
     val bestStreak = max(state.longestStreakDays, effectiveStreakDays(state, todayEpochDay))
     val rank = fluencyRank(state, curriculum).currentTier
 
@@ -723,8 +824,8 @@ object ProgressEngine {
         id = "daily_goal",
         title = "Daily Practice Goal",
         description = "Earn $DAILY_GOAL_XP practice XP in a single day",
-        unlocked = todayXp >= DAILY_GOAL_XP,
-        progressLabel = "${minOf(todayXp, DAILY_GOAL_XP)}/$DAILY_GOAL_XP XP",
+        unlocked = bestDailyXp >= DAILY_GOAL_XP,
+        progressLabel = "${minOf(bestDailyXp, DAILY_GOAL_XP)}/$DAILY_GOAL_XP XP",
       ),
       FluencyMilestone(
         id = "combo_streak",
@@ -770,21 +871,30 @@ object ProgressEngine {
     todayEpochDay: Long,
   ): UserProgress {
     val last = state.lastActivityEpochDay
+    val diff = if (last != null) todayEpochDay - last else null
     val newStreak = when {
-      last == null -> 1
-      last == todayEpochDay -> max(1, state.currentStreakDays)
-      last == todayEpochDay - 1L -> max(1, state.currentStreakDays) + 1
-      last < todayEpochDay - 1L -> 1
-      else -> max(1, state.currentStreakDays)
+      diff == null -> 1
+      diff == 0L -> max(1, state.currentStreakDays)
+      diff == 1L -> max(1, state.currentStreakDays) + 1
+      diff == -1L -> max(1, state.currentStreakDays)
+      else -> 1
     }
+    val newLastActivity = when {
+      diff == null -> todayEpochDay
+      diff == -1L -> last!!
+      else -> todayEpochDay
+    }
+    val addedXp = max(0, xpToAdd)
     val prevTodayXp = if (state.dailyXpEpochDay == todayEpochDay) max(0, state.dailyXpEarned) else 0
+    val newDailyXp = prevTodayXp + addedXp
     return state.copy(
-      totalXp = state.totalXp + max(0, xpToAdd),
-      dailyXpEarned = prevTodayXp + max(0, xpToAdd),
+      totalXp = state.totalXp + addedXp,
+      dailyXpEarned = newDailyXp,
       dailyXpEpochDay = todayEpochDay,
+      bestDailyXpEarned = max(state.bestDailyXpEarned, newDailyXp),
       currentStreakDays = newStreak,
       longestStreakDays = max(state.longestStreakDays, newStreak),
-      lastActivityEpochDay = max(last ?: todayEpochDay, todayEpochDay),
+      lastActivityEpochDay = newLastActivity,
     )
   }
 }

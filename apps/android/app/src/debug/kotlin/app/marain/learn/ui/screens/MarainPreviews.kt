@@ -440,6 +440,7 @@ fun MasteryCheckDarkPreview() {
       onContinueToNextLesson = {},
       onReviewModule = {},
       onOpenProgress = {},
+      onBackToPath = {},
     )
   }
 }
@@ -466,6 +467,7 @@ fun MasteryCheckPassedDarkPreview() {
       onContinueToNextLesson = {},
       onReviewModule = {},
       onOpenProgress = {},
+      onBackToPath = {},
       initialOutcome = passedOutcome,
     )
   }

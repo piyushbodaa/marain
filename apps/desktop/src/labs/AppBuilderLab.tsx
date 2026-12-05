@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertOctagon,
   Bug,
@@ -17,9 +17,12 @@ import {
   Terminal,
   Wrench,
 } from 'lucide-react';
+import { getLabMetadataById } from '../data/curriculum';
 import type { LabProps } from './types';
 import {
   buildProviderCallRequest,
+  escapeInlineScript,
+  escapeInlineStyle,
   exportProject,
   isByokReady,
   openPath,
@@ -57,6 +60,11 @@ interface GeneratedAppFiles {
   bugAfter: string;
 }
 
+interface BuildMiniAppOptions {
+  isPreview?: boolean;
+  initialPreviewState?: unknown;
+}
+
 const APP_PRESETS: Record<
   AppKind,
   {
@@ -73,8 +81,8 @@ const APP_PRESETS: Record<
     defaultTitle: 'My Daily Habit Tracker',
     tagline: 'Check off daily wins, grow streaks, and save progress automatically.',
     dataModel: 'Habit { id, name, streak, doneToday }[]',
-    actions: 'addHabit(), toggleHabit(id), deleteHabit(id)',
-    storageKey: 'zero2ai_habits_v1',
+    actions: 'addHabit(), toggleHabit(id), removeHabit(id)',
+    storageKey: 'marain_habits_v1',
   },
   expenses: {
     label: 'Expense Splitter',
@@ -82,7 +90,7 @@ const APP_PRESETS: Record<
     tagline: 'Log shared group costs and instantly calculate fair per-person shares.',
     dataModel: 'Expense { id, item, payer, amount }[] + splitCount',
     actions: 'addExpense(), updateSplitCount(), removeExpense(id)',
-    storageKey: 'zero2ai_expenses_v1',
+    storageKey: 'marain_expenses_v1',
   },
   flashcards: {
     label: 'Study Flashcards',
@@ -90,7 +98,7 @@ const APP_PRESETS: Record<
     tagline: 'Flip interactive cards, mark mastered topics, and add your own cards.',
     dataModel: 'Card { id, front, back, mastered }[] + currentIndex',
     actions: 'flipCard(), markMastered(), addCard(), nextCard()',
-    storageKey: 'zero2ai_flashcards_v1',
+    storageKey: 'marain_flashcards_v1',
   },
 };
 
@@ -101,17 +109,37 @@ const ACCENT_HEX: Record<AccentKey, { main: string; soft: string; label: string 
   rose: { main: '#e11d48', soft: '#fff1f2', label: 'Rose' },
 };
 
+function getHostPreviewStorageKey(kind: AppKind): string {
+  return `marain_lab6_preview_${kind}`;
+}
+
 function escapeHtml(value: string): string {
   return value
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;');
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
-function buildMiniAppFiles(cfg: AppCustomization, injectBug: boolean): GeneratedAppFiles {
+function serializeForInlineScript(value: unknown): string {
+  return JSON.stringify(value)
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/&/g, '\\u0026')
+    .replace(/\u2028/g, '\\u2028')
+    .replace(/\u2029/g, '\\u2029');
+}
+
+function buildMiniAppFiles(
+  cfg: AppCustomization,
+  injectBug: boolean,
+  options: BuildMiniAppOptions = {}
+): GeneratedAppFiles {
+  const isPreview = Boolean(options.isPreview);
   const accent = ACCENT_HEX[cfg.accent];
-  const safeTitle = escapeHtml(cfg.title.trim() || APP_PRESETS[cfg.kind].defaultTitle);
+  const cleanTitle = cfg.title.trim() || APP_PRESETS[cfg.kind].defaultTitle;
+  const safeTitle = escapeHtml(cleanTitle);
   const storageKey = APP_PRESETS[cfg.kind].storageKey;
 
   const css = `:root {
@@ -180,52 +208,118 @@ button.danger { background: #fee2e2; color: #b91c1c; padding: 6px 10px; font-siz
   border: 2px dashed var(--accent); border-radius: 16px; padding: 20px;
   background: var(--accent-soft); cursor: pointer; margin-bottom: 12px;
 }
+.flashcard:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+.flashcard-meta {
+  font-size: 0.72rem; font-weight: 800; text-transform: uppercase;
+  color: var(--accent); margin-bottom: 6px;
+}
+.flashcard-body { font-size: 1.05rem; font-weight: 700; }
 .error-banner {
   background: #fef2f2; border: 1px solid #fca5a5; color: #991b1b;
   border-radius: 12px; padding: 12px; font-size: 0.82rem; font-family: monospace; margin-bottom: 12px;
 }`;
 
-  const bridgeHelper = `function notifyHost(type, payload) {
+  const domHelpers = `function makeEl(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = String(text);
+  return node;
+}
+
+function renderStatBoxes(statsEl, items) {
+  if (!statsEl) return;
+  statsEl.textContent = '';
+  items.forEach(function(stat) {
+    const box = makeEl('div', 'stat-box');
+    box.appendChild(makeEl('div', 'stat-val', stat.value));
+    box.appendChild(makeEl('div', 'stat-lbl', stat.label));
+    statsEl.appendChild(box);
+  });
+}`;
+
+  const serializedInitial =
+    options.initialPreviewState !== undefined && options.initialPreviewState !== null
+      ? serializeForInlineScript(options.initialPreviewState)
+      : 'null';
+
+  const bridgeHelper = isPreview
+    ? `const INITIAL_PREVIEW_STATE = ${serializedInitial};
+
+function notifyHost(type, payload) {
   try {
     if (window.parent && window.parent !== window) {
-      window.parent.postMessage({ source: 'zero2ai-app-preview', type, payload }, '*');
+      window.parent.postMessage({ source: 'marain-app-preview', type, payload }, '*');
     }
   } catch (e) {}
 }
 
 function safeLoad(key, fallback) {
-  ${cfg.enablePersistence ? `try {
-    const raw = window.localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : fallback;
-  } catch (e) { return fallback; }` : 'return fallback;'}
+  ${
+    cfg.enablePersistence
+      ? `if (INITIAL_PREVIEW_STATE !== null) {
+    return INITIAL_PREVIEW_STATE;
+  }
+  return fallback;`
+      : 'return fallback;'
+  }
 }
 
 function safeSave(key, data) {
-  ${cfg.enablePersistence ? `try {
-    window.localStorage.setItem(key, JSON.stringify(data));
-  } catch (e) {}` : ''}
   notifyHost('state', { storageKey: key, persisted: ${cfg.enablePersistence ? 'true' : 'false'}, data });
+}`
+    : `function safeLoad(key, fallback) {
+  ${
+    cfg.enablePersistence
+      ? `try {
+    const raw = window.localStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) {
+    return fallback;
+  }`
+      : 'return fallback;'
+  }
+}
+
+function safeSave(key, data) {
+  ${
+    cfg.enablePersistence
+      ? `try {
+    window.localStorage.setItem(key, JSON.stringify(data));
+  } catch (e) {}`
+      : '// Persistence disabled (Session Only mode)'
+  }
 }`;
+
+  const notifyInteraction = (expr: string) =>
+    isPreview ? `  notifyHost('interaction', ${expr});\n` : '';
+  const notifyError = isPreview ? `    notifyHost('error', msg);\n` : '';
 
   if (cfg.kind === 'habits') {
     const sample = cfg.includeSampleData
       ? `[
-  { id: 1, name: 'Read 10 mins of AI Varsity', streak: 3, doneToday: true },
+  { id: 1, name: 'Read 10 mins of Marain Varsity', streak: 3, doneToday: true },
   { id: 2, name: 'Build one tiny prompt experiment', streak: 2, doneToday: false },
   { id: 3, name: 'Drink 2L of water', streak: 5, doneToday: false }
 ]`
       : '[]';
 
-    const bugErrorLine = `TypeError: Cannot read properties of undefined (reading 'doneToday') at app.js:24`;
-    const bugBefore = `// BUGGY CODE (line 24): reads habits[habits.length].doneToday (off-by-one!)
+    const bugErrorLine = `TypeError: Cannot read properties of undefined (reading 'doneToday')`;
+    const bugBefore = `// BUGGY CODE: reads habits[habits.length].doneToday (off-by-one!)
 const latestDone = habits[habits.length].doneToday;`;
-    const bugAfter = `// FIXED CODE (line 24): reads each valid habit safely!
+    const bugAfter = `// FIXED CODE: reads each valid habit safely!
 const doneCount = habits.filter((h) => h.doneToday).length;`;
 
-    const js = `${bridgeHelper}
+    const js = `${domHelpers}
+
+${bridgeHelper}
 
 const STORAGE_KEY = '${storageKey}';
-let habits = safeLoad(STORAGE_KEY, ${sample});
+const DEFAULT_HABITS = ${sample};
+const loadedHabits = safeLoad(STORAGE_KEY, DEFAULT_HABITS);
+let habits = Array.isArray(loadedHabits) ? loadedHabits : DEFAULT_HABITS;
 
 function render() {
   const errEl = document.getElementById('error-box');
@@ -238,62 +332,88 @@ function render() {
         : `const doneCount = habits.filter((h) => h.doneToday).length;`
     }
     const pct = habits.length ? Math.round((doneCount / habits.length) * 100) : 0;
-    const bestStreak = habits.reduce((m, h) => Math.max(m, h.streak), 0);
+    const bestStreak = habits.reduce((m, h) => Math.max(m, Number(h.streak) || 0), 0);
 
-    const statsEl = document.getElementById('stats');
-    if (statsEl) {
-      statsEl.innerHTML =
-        '<div class="stat-box"><div class="stat-val">' + doneCount + '/' + habits.length + '</div><div class="stat-lbl">Done Today</div></div>' +
-        '<div class="stat-box"><div class="stat-val">' + pct + '%</div><div class="stat-lbl">Daily Goal</div></div>' +
-        '<div class="stat-box"><div class="stat-val">' + bestStreak + 'd</div><div class="stat-lbl">Best Streak</div></div>';
-    }
+    renderStatBoxes(document.getElementById('stats'), [
+      { value: doneCount + '/' + habits.length, label: 'Done Today' },
+      { value: pct + '%', label: 'Daily Goal' },
+      { value: bestStreak + 'd', label: 'Best Streak' },
+    ]);
 
     const listEl = document.getElementById('habit-list');
+    listEl.textContent = '';
     if (habits.length === 0) {
-      listEl.innerHTML = '<p class="item-sub">No habits yet — add your first habit above!</p>';
+      listEl.appendChild(makeEl('p', 'item-sub', 'No habits yet — add your first habit above!'));
     } else {
-      listEl.innerHTML = habits.map((h) =>
-        '<div class="item ' + (h.doneToday ? 'done' : '') + '">' +
-          '<div><div class="item-title">' + (h.doneToday ? '✅ ' : '⬜ ') + h.name + '</div>' +
-          '<div class="item-sub">🔥 Streak: ' + h.streak + ' days</div></div>' +
-          '<div class="row">' +
-            '<button type="button" class="ghost" onclick="toggleHabit(' + h.id + ')">' + (h.doneToday ? 'Undo' : 'Check Off') + '</button>' +
-            '<button type="button" class="danger" onclick="removeHabit(' + h.id + ')">Delete</button>' +
-          '</div>' +
-        '</div>'
-      ).join('');
+      habits.forEach((h) => {
+        const row = makeEl('div', 'item' + (h.doneToday ? ' done' : ''));
+        const info = makeEl('div');
+        info.appendChild(makeEl('div', 'item-title', (h.doneToday ? '✅ ' : '⬜ ') + String(h.name || '')));
+        info.appendChild(makeEl('div', 'item-sub', '🔥 Streak: ' + (Number(h.streak) || 0) + ' days'));
+
+        const actions = makeEl('div', 'row');
+        const toggleBtn = makeEl('button', 'ghost', h.doneToday ? 'Undo' : 'Check Off');
+        toggleBtn.type = 'button';
+        toggleBtn.dataset.action = 'toggle';
+        toggleBtn.dataset.id = String(h.id);
+
+        const delBtn = makeEl('button', 'danger', 'Delete');
+        delBtn.type = 'button';
+        delBtn.dataset.action = 'delete';
+        delBtn.dataset.id = String(h.id);
+
+        actions.appendChild(toggleBtn);
+        actions.appendChild(delBtn);
+        row.appendChild(info);
+        row.appendChild(actions);
+        listEl.appendChild(row);
+      });
     }
+
     errEl.style.display = 'none';
     safeSave(STORAGE_KEY, habits);
   } catch (err) {
-    const msg = 'TypeError: Cannot read properties of undefined (reading \\'doneToday\\') at app.js:24';
+    const msg = err && err.message ? (err.name || 'Error') + ': ' + err.message : String(err);
     errEl.style.display = 'block';
     errEl.textContent = 'Runtime Crash: ' + msg;
-    notifyHost('error', msg);
-  }
+${notifyError}  }
 }
 
-window.toggleHabit = function(id) {
-  habits = habits.map((h) => h.id === id ? { ...h, doneToday: !h.doneToday, streak: h.doneToday ? Math.max(0, h.streak - 1) : h.streak + 1 } : h);
-  notifyHost('interaction', 'Toggled habit #' + id);
-  render();
-};
+function toggleHabit(id) {
+  habits = habits.map((h) =>
+    h.id === id
+      ? {
+          ...h,
+          doneToday: !h.doneToday,
+          streak: h.doneToday ? Math.max(0, (Number(h.streak) || 0) - 1) : (Number(h.streak) || 0) + 1,
+        }
+      : h
+  );
+${notifyInteraction("'Toggled habit #' + id")}  render();
+}
 
-window.removeHabit = function(id) {
+function removeHabit(id) {
   habits = habits.filter((h) => h.id !== id);
-  notifyHost('interaction', 'Removed habit #' + id);
-  render();
-};
+${notifyInteraction("'Removed habit #' + id")}  render();
+}
+
+document.getElementById('habit-list').addEventListener('click', function(e) {
+  const btn = e.target.closest('button[data-action]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  if (!Number.isFinite(id)) return;
+  if (btn.dataset.action === 'toggle') toggleHabit(id);
+  if (btn.dataset.action === 'delete') removeHabit(id);
+});
 
 document.getElementById('add-form').addEventListener('submit', function(e) {
   e.preventDefault();
   const input = document.getElementById('habit-input');
   const name = input.value.trim();
   if (!name) return;
-  habits.unshift({ id: Date.now(), name, streak: 1, doneToday: false });
+  habits.unshift({ id: Date.now(), name, streak: 0, doneToday: false });
   input.value = '';
-  notifyHost('interaction', 'Added habit: ' + name);
-  render();
+${notifyInteraction("'Added habit: ' + name")}  render();
 });
 
 render();`;
@@ -330,10 +450,10 @@ render();`;
       html,
       css,
       js,
-      readme: `# ${cfg.title}\n\nStandalone Daily Habit Tracker built in Zero2AI Studio.\nDouble-click \`index.html\` to run it in any browser!\n`,
+      readme: `# ${cleanTitle}\n\nStandalone Daily Habit Tracker built in Marain Studio.\nDouble-click \`index.html\` to run it in any browser!\n`,
       bugErrorLine,
       bugExplanation:
-        'Classic off-by-one array bug! Inside habits.filter(), the code accessed habits[i + 1]. On the very last item in the array, habits[i + 1] is undefined — so reading .doneToday crashes the app. Reading h.doneToday fixes it cleanly.',
+        'Classic off-by-one array bug! JavaScript arrays are zero-indexed, so the last valid item is at habits[habits.length - 1]. Reading habits[habits.length] returns undefined, which throws a TypeError when accessing .doneToday. Counting completed habits with habits.filter((h) => h.doneToday).length fixes it cleanly.',
       bugBefore,
       bugAfter,
     };
@@ -347,16 +467,26 @@ render();`;
 ]`
       : '[]';
 
-    const bugErrorLine = `ReferenceError: calculateTotalSpend is not defined at app.js:18`;
-    const bugBefore = `// BUGGY CODE (line 18): typo in function name!
+    const bugErrorLine = `ReferenceError: calculateTotalSpend is not defined`;
+    const bugBefore = `// BUGGY CODE: typo in function name!
 const total = calculateTotalSpend(state.expenses);`;
-    const bugAfter = `// FIXED CODE (line 18): compute sum directly with reduce()
+    const bugAfter = `// FIXED CODE: compute sum directly with reduce()
 const total = state.expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);`;
 
-    const js = `${bridgeHelper}
+    const js = `${domHelpers}
+
+${bridgeHelper}
 
 const STORAGE_KEY = '${storageKey}';
-let state = safeLoad(STORAGE_KEY, { people: 3, expenses: ${sample} });
+const DEFAULT_STATE = { people: 3, expenses: ${sample} };
+const loadedState = safeLoad(STORAGE_KEY, DEFAULT_STATE);
+let state =
+  loadedState && typeof loadedState === 'object' && Array.isArray(loadedState.expenses)
+    ? {
+        people: Math.min(50, Math.max(1, Math.floor(Number(loadedState.people)) || 3)),
+        expenses: loadedState.expenses,
+      }
+    : DEFAULT_STATE;
 
 function render() {
   const errEl = document.getElementById('error-box');
@@ -365,51 +495,69 @@ function render() {
       injectBug
         ? `// Injected realistic typo bug for Debug Like a Pro challenge!
     const total = calculateTotalSpend(state.expenses);`
-        : `const total = state.expenses.reduce((sum, item) => sum + Number(item.amount || 0), 0);`
+        : `const total = state.expenses.reduce((sum, item) => sum + (Number.isFinite(Number(item.amount)) ? Number(item.amount) : 0), 0);`
     }
     const perPerson = state.people > 0 ? total / state.people : 0;
 
-    const statsEl = document.getElementById('stats');
-    if (statsEl) {
-      statsEl.innerHTML =
-        '<div class="stat-box"><div class="stat-val">$' + total.toFixed(2) + '</div><div class="stat-lbl">Group Total</div></div>' +
-        '<div class="stat-box"><div class="stat-val">' + state.people + '</div><div class="stat-lbl">People</div></div>' +
-        '<div class="stat-box"><div class="stat-val">$' + perPerson.toFixed(2) + '</div><div class="stat-lbl">Each Pays</div></div>';
+    renderStatBoxes(document.getElementById('stats'), [
+      { value: '$' + total.toFixed(2), label: 'Group Total' },
+      { value: String(state.people), label: 'People' },
+      { value: '$' + perPerson.toFixed(2), label: 'Each Pays' },
+    ]);
+
+    document.getElementById('people-input').value = String(state.people);
+    const listEl = document.getElementById('expense-list');
+    listEl.textContent = '';
+    if (state.expenses.length === 0) {
+      listEl.appendChild(makeEl('p', 'item-sub', 'No shared expenses yet — add one above!'));
+    } else {
+      state.expenses.forEach((ex) => {
+        const amt = Number.isFinite(Number(ex.amount)) ? Number(ex.amount) : 0;
+        const share = amt / Math.max(1, state.people);
+        const row = makeEl('div', 'item');
+        const info = makeEl('div');
+        info.appendChild(makeEl('div', 'item-title', String(ex.item || '') + ' — $' + amt.toFixed(2)));
+        info.appendChild(
+          makeEl('div', 'item-sub', 'Paid by ' + String(ex.payer || 'Alex') + ' • Share: $' + share.toFixed(2) + '/person')
+        );
+
+        const removeBtn = makeEl('button', 'danger', 'Remove');
+        removeBtn.type = 'button';
+        removeBtn.dataset.action = 'remove';
+        removeBtn.dataset.id = String(ex.id);
+
+        row.appendChild(info);
+        row.appendChild(removeBtn);
+        listEl.appendChild(row);
+      });
     }
 
-    document.getElementById('people-input').value = state.people;
-    const listEl = document.getElementById('expense-list');
-    if (state.expenses.length === 0) {
-      listEl.innerHTML = '<p class="item-sub">No shared expenses yet — add one above!</p>';
-    } else {
-      listEl.innerHTML = state.expenses.map((ex) =>
-        '<div class="item">' +
-          '<div><div class="item-title">' + ex.item + ' — $' + Number(ex.amount).toFixed(2) + '</div>' +
-          '<div class="item-sub">Paid by ' + ex.payer + ' • Share: $' + (Number(ex.amount) / Math.max(1, state.people)).toFixed(2) + '/person</div></div>' +
-          '<button type="button" class="danger" onclick="removeExpense(' + ex.id + ')">Remove</button>' +
-        '</div>'
-      ).join('');
-    }
     errEl.style.display = 'none';
     safeSave(STORAGE_KEY, state);
   } catch (err) {
-    const msg = 'ReferenceError: calculateTotalSpend is not defined at app.js:18';
+    const msg = err && err.message ? (err.name || 'Error') + ': ' + err.message : String(err);
     errEl.style.display = 'block';
     errEl.textContent = 'Runtime Crash: ' + msg;
-    notifyHost('error', msg);
-  }
+${notifyError}  }
 }
 
-window.removeExpense = function(id) {
+function removeExpense(id) {
   state.expenses = state.expenses.filter((e) => e.id !== id);
-  notifyHost('interaction', 'Removed expense #' + id);
-  render();
-};
+${notifyInteraction("'Removed expense #' + id")}  render();
+}
+
+document.getElementById('expense-list').addEventListener('click', function(e) {
+  const btn = e.target.closest('button[data-action="remove"]');
+  if (!btn) return;
+  const id = Number(btn.dataset.id);
+  if (!Number.isFinite(id)) return;
+  removeExpense(id);
+});
 
 document.getElementById('people-input').addEventListener('change', function(e) {
-  state.people = Math.max(1, Number(e.target.value) || 1);
-  notifyHost('interaction', 'Changed group size to ' + state.people);
-  render();
+  const parsed = Number(e.target.value);
+  state.people = Number.isFinite(parsed) ? Math.min(50, Math.max(1, Math.floor(parsed))) : 1;
+${notifyInteraction("'Changed group size to ' + state.people")}  render();
 });
 
 document.getElementById('expense-form').addEventListener('submit', function(e) {
@@ -417,11 +565,10 @@ document.getElementById('expense-form').addEventListener('submit', function(e) {
   const item = document.getElementById('ex-item').value.trim();
   const payer = document.getElementById('ex-payer').value.trim() || 'Alex';
   const amount = Number(document.getElementById('ex-amount').value);
-  if (!item || isNaN(amount) || amount <= 0) return;
+  if (!item || !Number.isFinite(amount) || amount <= 0) return;
   state.expenses.unshift({ id: Date.now(), item, payer, amount });
   e.target.reset();
-  notifyHost('interaction', 'Added expense: ' + item + ' ($' + amount + ')');
-  render();
+${notifyInteraction("'Added expense: ' + item + ' ($' + amount.toFixed(2) + ')'")}  render();
 });
 
 render();`;
@@ -464,7 +611,7 @@ render();`;
       html,
       css,
       js,
-      readme: `# ${cfg.title}\n\nStandalone Expense Splitter built in Zero2AI Studio.\nOpen \`index.html\` in your browser to split bills cleanly!\n`,
+      readme: `# ${cleanTitle}\n\nStandalone Expense Splitter built in Marain Studio.\nOpen \`index.html\` in your browser to split bills cleanly!\n`,
       bugErrorLine,
       bugExplanation:
         'A ReferenceError means JavaScript tried to call a function name that does not exist (often a typo or missing helper). Replacing calculateTotalSpend(...) with state.expenses.reduce(...) fixes the crash immediately.',
@@ -484,16 +631,20 @@ render();`;
   { id: 1, front: 'Add your first flashcard below!', back: 'Click this card to flip between question & answer.', mastered: false }
 ]`;
 
-  const bugErrorLine = `TypeError: Cannot read properties of undefined (reading 'front') at app.js:22`;
-  const bugBefore = `// BUGGY CODE (line 22): index goes past the end of the deck!
+  const bugErrorLine = `TypeError: Cannot read properties of undefined (reading 'front')`;
+  const bugBefore = `// BUGGY CODE: index goes past the end of the deck!
 const card = deck[currentIndex + 99];`;
-  const bugAfter = `// FIXED CODE (line 22): safely wrap index inside deck bounds!
+  const bugAfter = `// FIXED CODE: safely wrap index inside deck bounds!
 const card = deck[currentIndex % deck.length];`;
 
-  const js = `${bridgeHelper}
+  const js = `${domHelpers}
+
+${bridgeHelper}
 
 const STORAGE_KEY = '${storageKey}';
-let deck = safeLoad(STORAGE_KEY, ${sample});
+const DEFAULT_DECK = ${sample};
+const loadedDeck = safeLoad(STORAGE_KEY, DEFAULT_DECK);
+let deck = Array.isArray(loadedDeck) && loadedDeck.length > 0 ? loadedDeck : DEFAULT_DECK;
 let currentIndex = 0;
 let showingBack = false;
 
@@ -501,13 +652,11 @@ function render() {
   const errEl = document.getElementById('error-box');
   try {
     const masteredCount = deck.filter((c) => c.mastered).length;
-    const statsEl = document.getElementById('stats');
-    if (statsEl) {
-      statsEl.innerHTML =
-        '<div class="stat-box"><div class="stat-val">' + deck.length + '</div><div class="stat-lbl">Total Cards</div></div>' +
-        '<div class="stat-box"><div class="stat-val">' + masteredCount + '</div><div class="stat-lbl">Mastered</div></div>' +
-        '<div class="stat-box"><div class="stat-val">' + (deck.length ? Math.round((masteredCount / deck.length) * 100) : 0) + '%</div><div class="stat-lbl">Progress</div></div>';
-    }
+    renderStatBoxes(document.getElementById('stats'), [
+      { value: String(deck.length), label: 'Total Cards' },
+      { value: String(masteredCount), label: 'Mastered' },
+      { value: (deck.length ? Math.round((masteredCount / deck.length) * 100) : 0) + '%', label: 'Progress' },
+    ]);
 
     ${
       injectBug
@@ -516,42 +665,51 @@ function render() {
         : `const card = deck[currentIndex % Math.max(1, deck.length)];`
     }
 
+    const cardText = showingBack ? card.back : card.front;
     const stage = document.getElementById('card-stage');
-    stage.innerHTML =
-      '<div style="font-size:0.72rem;font-weight:800;text-transform:uppercase;color:var(--accent);margin-bottom:6px;">' +
-      (showingBack ? 'Answer (Click to flip)' : 'Question ' + ((currentIndex % deck.length) + 1) + ' of ' + deck.length + ' (Click to flip)') +
-      (card.mastered ? ' • ⭐ Mastered' : '') + '</div>' +
-      '<div style="font-size:1.05rem;font-weight:700;">' + (showingBack ? card.back : card.front) + '</div>';
+    stage.textContent = '';
+    const metaLabel =
+      (showingBack
+        ? 'Answer (Click or press Space to flip)'
+        : 'Question ' + ((currentIndex % deck.length) + 1) + ' of ' + deck.length + ' (Click or press Space to flip)') +
+      (card.mastered ? ' • ⭐ Mastered' : '');
+    stage.appendChild(makeEl('div', 'flashcard-meta', metaLabel));
+    stage.appendChild(makeEl('div', 'flashcard-body', cardText));
 
     errEl.style.display = 'none';
     safeSave(STORAGE_KEY, deck);
   } catch (err) {
-    const msg = "TypeError: Cannot read properties of undefined (reading 'front') at app.js:22";
+    const msg = err && err.message ? (err.name || 'Error') + ': ' + err.message : String(err);
     errEl.style.display = 'block';
     errEl.textContent = 'Runtime Crash: ' + msg;
-    notifyHost('error', msg);
-  }
+${notifyError}  }
 }
 
-document.getElementById('card-stage').addEventListener('click', function() {
+function flipCurrentCard() {
   showingBack = !showingBack;
-  notifyHost('interaction', 'Flipped flashcard');
-  render();
+${notifyInteraction("'Flipped flashcard'")}  render();
+}
+
+const cardStage = document.getElementById('card-stage');
+cardStage.addEventListener('click', flipCurrentCard);
+cardStage.addEventListener('keydown', function(e) {
+  if (e.key === 'Enter' || e.key === ' ') {
+    e.preventDefault();
+    flipCurrentCard();
+  }
 });
 
 document.getElementById('next-btn').addEventListener('click', function() {
   currentIndex = (currentIndex + 1) % Math.max(1, deck.length);
   showingBack = false;
-  notifyHost('interaction', 'Moved to next card');
-  render();
+${notifyInteraction("'Moved to next card'")}  render();
 });
 
 document.getElementById('master-btn').addEventListener('click', function() {
   const idx = currentIndex % Math.max(1, deck.length);
   if (deck[idx]) {
     deck[idx].mastered = !deck[idx].mastered;
-    notifyHost('interaction', 'Toggled mastered on card #' + (idx + 1));
-    render();
+${notifyInteraction("'Toggled mastered on card #' + (idx + 1)")}    render();
   }
 });
 
@@ -564,8 +722,7 @@ document.getElementById('card-form').addEventListener('submit', function(e) {
   currentIndex = deck.length - 1;
   showingBack = false;
   e.target.reset();
-  notifyHost('interaction', 'Added new flashcard');
-  render();
+${notifyInteraction("'Added new flashcard'")}  render();
 });
 
 render();`;
@@ -607,7 +764,7 @@ render();`;
     html,
     css,
     js,
-    readme: `# ${cfg.title}\n\nStandalone Study Flashcards app built in Zero2AI Studio.\nOpen \`index.html\` in any browser to study offline!\n`,
+    readme: `# ${cleanTitle}\n\nStandalone Study Flashcards app built in Marain Studio.\nOpen \`index.html\` in any browser to study offline!\n`,
     bugErrorLine,
     bugExplanation:
       'Out-of-bounds index bug! Trying to read deck[currentIndex + 99] returned undefined, so reading card.front threw a TypeError. Wrapping with currentIndex % deck.length keeps the index valid every time.',
@@ -616,22 +773,32 @@ render();`;
   };
 }
 
+const INITIAL_CONFIG: AppCustomization = {
+  kind: 'habits',
+  title: APP_PRESETS.habits.defaultTitle,
+  accent: 'emerald',
+  enablePersistence: true,
+  showStatsBar: true,
+  includeSampleData: true,
+};
+
 export const AppBuilderLab: React.FC<LabProps> = ({
   onCompleteLab,
   completedLabs,
   apiConfig,
   onOpenSettings,
 }) => {
-  const [config, setConfig] = useState<AppCustomization>({
-    kind: 'habits',
-    title: APP_PRESETS.habits.defaultTitle,
-    accent: 'emerald',
-    enablePersistence: true,
-    showStatsBar: true,
-    includeSampleData: true,
-  });
+  const labMeta = getLabMetadataById('app-builder');
+  const xpReward = labMeta?.xpReward ?? 100;
+
+  // draftConfig drives form inputs; activeConfig drives the rendered iframe so typing title never reloads on every keystroke
+  const [draftConfig, setDraftConfig] = useState<AppCustomization>(INITIAL_CONFIG);
+  const [activeConfig, setActiveConfig] = useState<AppCustomization>(INITIAL_CONFIG);
+  const activeConfigRef = useRef<AppCustomization>(activeConfig);
+  activeConfigRef.current = activeConfig;
 
   const [bugActive, setBugActive] = useState<boolean>(false);
+  const [lastRuntimeError, setLastRuntimeError] = useState<string | null>(null);
   const [copiedBug, setCopiedBug] = useState<boolean>(false);
   const [aiDiagnosis, setAiDiagnosis] = useState<string | null>(null);
   const [diagnosing, setDiagnosing] = useState<boolean>(false);
@@ -648,6 +815,7 @@ export const AppBuilderLab: React.FC<LabProps> = ({
   const [codeTab, setCodeTab] = useState<'html' | 'js' | 'css'>('js');
 
   const [exportPath, setExportPath] = useState<string | null>(null);
+  const [exportSimulated, setExportSimulated] = useState<boolean>(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [isExporting, setIsExporting] = useState<boolean>(false);
 
@@ -657,31 +825,123 @@ export const AppBuilderLab: React.FC<LabProps> = ({
   const [didFixBug, setDidFixBug] = useState<boolean>(false);
   const [didExport, setDidExport] = useState<boolean>(false);
 
-  const files = useMemo(() => buildMiniAppFiles(config, bugActive), [config, bugActive]);
+  // Refs for security, lifecycle, timers, and isolated preview storage
+  const iframeRef = useRef<HTMLIFrameElement | null>(null);
+  const nextLogIdRef = useRef<number>(2);
+  const mountedRef = useRef<boolean>(true);
+  const diagnoseReqIdRef = useRef<number>(0);
+  const copyTimerRef = useRef<number | null>(null);
+  const previewMemoryRef = useRef<Partial<Record<AppKind, unknown>>>({});
+
+  const nextLogId = () => {
+    const id = nextLogIdRef.current;
+    nextLogIdRef.current += 1;
+    return id;
+  };
+
+  const loadHostPreviewState = (kind: AppKind): unknown | null => {
+    if (previewMemoryRef.current[kind] !== undefined) {
+      return previewMemoryRef.current[kind] ?? null;
+    }
+    try {
+      const raw = window.localStorage.getItem(getHostPreviewStorageKey(kind));
+      if (!raw) return null;
+      const parsed: unknown = JSON.parse(raw);
+      previewMemoryRef.current[kind] = parsed;
+      return parsed;
+    } catch {
+      return null;
+    }
+  };
+
+  const saveHostPreviewState = (kind: AppKind, data: unknown) => {
+    previewMemoryRef.current[kind] = data;
+    try {
+      window.localStorage.setItem(getHostPreviewStorageKey(kind), JSON.stringify(data));
+    } catch {
+      // Ignore storage quota or privacy-mode errors
+    }
+  };
+
+  const clearHostPreviewState = (kind: AppKind) => {
+    delete previewMemoryRef.current[kind];
+    try {
+      window.localStorage.removeItem(getHostPreviewStorageKey(kind));
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  // Clean standalone files (shown in Code tab & used for export — no preview-only host telemetry)
+  const displayFiles = useMemo(
+    () => buildMiniAppFiles(activeConfig, bugActive, { isPreview: false }),
+    [activeConfig, bugActive]
+  );
+
+  // Preview bundle injected into opaque-origin sandboxed iframe (with isolated host preview state)
+  const previewFiles = useMemo(() => {
+    const initialState = activeConfig.enablePersistence
+      ? loadHostPreviewState(activeConfig.kind)
+      : null;
+    return buildMiniAppFiles(activeConfig, bugActive, {
+      isPreview: true,
+      initialPreviewState: initialState,
+    });
+    // renderNonce intentionally forces fresh initialPreviewState read on explicit reload/reset
+  }, [activeConfig, bugActive, renderNonce]);
 
   const srcDoc = useMemo(() => {
-    return files.html
+    const safeCss = escapeInlineStyle(previewFiles.css);
+    const safeJs = escapeInlineScript(previewFiles.js);
+    return previewFiles.html
       .replace(
-        /<link[^>]*href=["']styles\.css["'][^>]*>/i,
-        `<style>\n${files.css}\n</style>`
+        /<link[^>]*href=["'](?:\.\/)?styles\.css["'][^>]*>/i,
+        () => `<style>\n${safeCss}\n</style>`
       )
       .replace(
-        /<script[^>]*src=["']app\.js["'][^>]*>\s*<\/script>/i,
-        `<script>\n${files.js}\n</script>`
+        /<script[^>]*src=["'](?:\.\/)?app\.js["'][^>]*>\s*<\/script>/i,
+        () => `<script>\n${safeJs}\n</script>`
       );
-  }, [files]);
+  }, [previewFiles]);
 
-  // Listen for live state / error events from iframe preview
+  // Listen for live state / error events strictly from our own preview iframe
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
+      if (!iframeRef.current || event.source !== iframeRef.current.contentWindow) {
+        return;
+      }
+
       const msg = event.data as {
         source?: string;
         type?: 'state' | 'interaction' | 'error';
         payload?: unknown;
       };
-      if (!msg || msg.source !== 'zero2ai-app-preview') return;
+      if (!msg || msg.source !== 'marain-app-preview') return;
 
       if (msg.type === 'state') {
+        const statePayload = msg.payload as {
+          storageKey?: string;
+          persisted?: boolean;
+          data?: unknown;
+        } | null;
+        if (
+          statePayload &&
+          statePayload.persisted &&
+          activeConfigRef.current.enablePersistence &&
+          statePayload.data !== undefined
+        ) {
+          saveHostPreviewState(activeConfigRef.current.kind, statePayload.data);
+        }
         try {
           setLiveStateJson(JSON.stringify(msg.payload, null, 2));
         } catch {
@@ -691,12 +951,14 @@ export const AppBuilderLab: React.FC<LabProps> = ({
         setDidInteract(true);
         setConsoleLogs((prev) => [
           ...prev.slice(-14),
-          { id: Date.now() + Math.random(), level: 'info', text: `Action: ${String(msg.payload)}` },
+          { id: nextLogId(), level: 'info', text: `Action: ${String(msg.payload)}` },
         ]);
       } else if (msg.type === 'error') {
+        const errText = String(msg.payload);
+        setLastRuntimeError(errText);
         setConsoleLogs((prev) => [
           ...prev.slice(-14),
-          { id: Date.now() + Math.random(), level: 'error', text: String(msg.payload) },
+          { id: nextLogId(), level: 'error', text: errText },
         ]);
       }
     };
@@ -705,41 +967,85 @@ export const AppBuilderLab: React.FC<LabProps> = ({
   }, []);
 
   const handleChooseKind = (kind: AppKind) => {
+    diagnoseReqIdRef.current += 1;
+    setDiagnosing(false);
     setBugActive(false);
+    setLastRuntimeError(null);
     setAiDiagnosis(null);
     setCopiedBug(false);
-    setConfig((prev) => ({
-      ...prev,
+
+    const next: AppCustomization = {
+      ...draftConfig,
       kind,
       title: APP_PRESETS[kind].defaultTitle,
-    }));
+    };
+    setDraftConfig(next);
+    setActiveConfig(next);
     setRenderNonce((n) => n + 1);
     setConsoleLogs([
       {
-        id: Date.now(),
+        id: nextLogId(),
         level: 'info',
         text: `Switched template to ${APP_PRESETS[kind].label} (0 errors).`,
       },
     ]);
   };
 
+  const handleToggleOption = (
+    field: 'enablePersistence' | 'showStatsBar' | 'includeSampleData'
+  ) => {
+    const nextValue = !draftConfig[field];
+    const next: AppCustomization = { ...draftConfig, [field]: nextValue };
+    if (field === 'includeSampleData') {
+      clearHostPreviewState(next.kind);
+    }
+    setDraftConfig(next);
+    setActiveConfig(next);
+    setRenderNonce((n) => n + 1);
+  };
+
+  const handleChooseAccent = (accent: AccentKey) => {
+    const next: AppCustomization = { ...draftConfig, accent };
+    setDraftConfig(next);
+    setActiveConfig(next);
+  };
+
   const handleGenerateApp = () => {
+    diagnoseReqIdRef.current += 1;
+    setDiagnosing(false);
     setBugActive(false);
+    setLastRuntimeError(null);
     setAiDiagnosis(null);
     setDidGenerate(true);
+
+    // Clear preview saved state when sample data is OFF (or sample-data mode changed) so the toggle visibly takes effect
+    if (
+      !draftConfig.includeSampleData ||
+      !draftConfig.enablePersistence ||
+      draftConfig.includeSampleData !== activeConfig.includeSampleData
+    ) {
+      clearHostPreviewState(draftConfig.kind);
+    }
+
+    setActiveConfig(draftConfig);
     setRenderNonce((n) => n + 1);
     setConsoleLogs((prev) => [
       ...prev.slice(-10),
       {
-        id: Date.now(),
+        id: nextLogId(),
         level: 'success',
-        text: `Generated "${config.title}" with ${config.enablePersistence ? 'localStorage persistence' : 'session memory'}.`,
+        text: `Generated "${draftConfig.title.trim() || APP_PRESETS[draftConfig.kind].defaultTitle}" with ${
+          draftConfig.enablePersistence ? 'localStorage persistence' : 'session memory'
+        }.`,
       },
     ]);
   };
 
   const handleInjectBug = () => {
+    diagnoseReqIdRef.current += 1;
+    setDiagnosing(false);
     setBugActive(true);
+    setLastRuntimeError(null);
     setAiDiagnosis(null);
     setCopiedBug(false);
     setStudioTab('preview');
@@ -747,48 +1053,67 @@ export const AppBuilderLab: React.FC<LabProps> = ({
     setConsoleLogs((prev) => [
       ...prev.slice(-10),
       {
-        id: Date.now(),
-        level: 'error',
-        text: files.bugErrorLine,
+        id: nextLogId(),
+        level: 'info',
+        text: 'Injected realistic bug into app.js — reloading sandbox...',
       },
     ]);
   };
 
+  const activeBugErrorText = lastRuntimeError || displayFiles.bugErrorLine;
+
   const handleCopyBugError = () => {
     if (navigator.clipboard) {
-      navigator.clipboard.writeText(files.bugErrorLine).catch(() => {});
+      navigator.clipboard.writeText(activeBugErrorText).catch(() => {});
     }
     setCopiedBug(true);
+    if (copyTimerRef.current !== null) {
+      window.clearTimeout(copyTimerRef.current);
+    }
+    copyTimerRef.current = window.setTimeout(() => {
+      if (mountedRef.current) {
+        setCopiedBug(false);
+      }
+    }, 1800);
   };
 
   const handleDiagnoseWithAi = async () => {
+    const reqId = diagnoseReqIdRef.current + 1;
+    diagnoseReqIdRef.current = reqId;
     setDiagnosing(true);
+
     if (isByokReady(apiConfig)) {
       const req = buildProviderCallRequest(
         apiConfig,
-        `A beginner hit this JavaScript error in their mini-app:\nError: ${files.bugErrorLine}\nCode:\n${files.bugBefore}\nExplain what went wrong in 2 short beginner-friendly sentences.`,
+        `A beginner hit this JavaScript error in their mini-app:\nError: ${activeBugErrorText}\nCode:\n${displayFiles.bugBefore}\nExplain what went wrong in 2 short beginner-friendly sentences.`,
         'You are a patient coding mentor for non-technical beginners.'
       );
       const res = await testProviderCall(req);
+      if (!mountedRef.current || diagnoseReqIdRef.current !== reqId) return;
       if (res.ok && res.text) {
         setAiDiagnosis(`${res.text.trim()}\n\n(Diagnosed live via ${apiConfig.provider.toUpperCase()})`);
         setDiagnosing(false);
         return;
       }
     }
+
     await new Promise((r) => setTimeout(r, 280));
-    setAiDiagnosis(files.bugExplanation);
+    if (!mountedRef.current || diagnoseReqIdRef.current !== reqId) return;
+    setAiDiagnosis(displayFiles.bugExplanation);
     setDiagnosing(false);
   };
 
   const handleApplyFix = () => {
+    diagnoseReqIdRef.current += 1;
+    setDiagnosing(false);
     setBugActive(false);
+    setLastRuntimeError(null);
     setDidFixBug(true);
     setRenderNonce((n) => n + 1);
     setConsoleLogs((prev) => [
       ...prev.slice(-10),
       {
-        id: Date.now(),
+        id: nextLogId(),
         level: 'success',
         text: '✔ Applied AI patch cleanly — 0 console errors! App is live again.',
       },
@@ -796,26 +1121,44 @@ export const AppBuilderLab: React.FC<LabProps> = ({
   };
 
   const handleExportApp = async () => {
+    if (isExporting) return;
     setIsExporting(true);
     setExportError(null);
-    const cleanFiles = buildMiniAppFiles(config, false);
-    const slug = sanitizeFolderName(config.title || config.kind);
+    const configToExport = draftConfig;
+    if (draftConfig.title !== activeConfig.title) {
+      setActiveConfig(draftConfig);
+    }
+    const cleanFiles = buildMiniAppFiles(configToExport, false, { isPreview: false });
+    const slug = sanitizeFolderName(configToExport.title || configToExport.kind);
     const res = await exportProject(slug, {
       'index.html': cleanFiles.html,
       'styles.css': cleanFiles.css,
       'app.js': cleanFiles.js,
       'README.md': cleanFiles.readme,
     });
+    if (!mountedRef.current) return;
     setIsExporting(false);
     if (res.ok) {
       setExportPath(res.path);
+      setExportSimulated(Boolean(res.simulated));
       setDidExport(true);
     } else {
       setExportError(res.error || 'Failed to export app.');
     }
   };
 
-  const presetInfo = APP_PRESETS[config.kind];
+  const handleOpenExportFolder = async () => {
+    if (!exportPath) return;
+    setExportError(null);
+    const res = await openPath(exportPath);
+    if (!mountedRef.current) return;
+    if (!res.ok) {
+      setExportError(res.error || 'Could not open exported folder.');
+    }
+  };
+
+  const presetInfo = APP_PRESETS[draftConfig.kind];
+  const titleNeedsApply = draftConfig.title !== activeConfig.title;
 
   const missionSteps = [
     {
@@ -844,9 +1187,12 @@ export const AppBuilderLab: React.FC<LabProps> = ({
     <div className="mx-auto max-w-6xl space-y-6 pb-8">
       <LabHeader
         badge="Lab 6 • App Builder"
-        title="Build Your First Stateful App with AI"
-        subtitle="Go beyond static brochures: design a Data Model + Interactive UI + LocalStorage persistence, and practice debugging like a pro!"
-        xpReward={100}
+        title={labMeta?.title ?? 'App Builder & Debug Studio'}
+        subtitle={
+          labMeta?.subtitle ??
+          'Go beyond static brochures: design a Data Model + Interactive UI + LocalStorage persistence, and practice debugging like a pro!'
+        }
+        xpReward={xpReward}
         isCompleted={completedLabs.includes('app-builder')}
         apiConfig={apiConfig}
         onOpenSettings={onOpenSettings}
@@ -856,7 +1202,7 @@ export const AppBuilderLab: React.FC<LabProps> = ({
 
       <MissionChecklist
         labId="app-builder"
-        xpReward={100}
+        xpReward={xpReward}
         steps={missionSteps}
         completedLabs={completedLabs}
         onCompleteLab={onCompleteLab}
@@ -894,16 +1240,17 @@ export const AppBuilderLab: React.FC<LabProps> = ({
         <div className="grid gap-5 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
             <h2 className="text-base font-bold text-slate-900 dark:text-white">
-              Step 1: Choose & Customize Your Mini-App
+              Step 1: Choose &amp; Customize Your Mini-App
             </h2>
 
             <div className="grid gap-2.5 sm:grid-cols-3">
               {(Object.keys(APP_PRESETS) as AppKind[]).map((kind) => {
-                const active = config.kind === kind;
+                const active = draftConfig.kind === kind;
                 return (
                   <button
                     key={kind}
                     type="button"
+                    aria-pressed={active}
                     onClick={() => handleChooseKind(kind)}
                     className={`rounded-xl border p-3 text-left transition ${
                       active
@@ -933,37 +1280,52 @@ export const AppBuilderLab: React.FC<LabProps> = ({
                 <input
                   id="ab-title"
                   type="text"
-                  value={config.title}
-                  onChange={(e) => setConfig((p) => ({ ...p, title: e.target.value }))}
+                  value={draftConfig.title}
+                  onChange={(e) => setDraftConfig((p) => ({ ...p, title: e.target.value }))}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleGenerateApp();
+                    }
+                  }}
                   className="mt-1 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-900 outline-none focus:border-rose-500 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
+                {titleNeedsApply && (
+                  <p className="mt-1 text-[11px] text-rose-600 dark:text-rose-400">
+                    Press Enter or click &quot;Generate Working App&quot; to update the preview title.
+                  </p>
+                )}
               </div>
 
               <div>
                 <div className="text-xs font-semibold text-slate-600 dark:text-slate-300">
                   Accent Color
                 </div>
-                <div className="mt-1.5 flex gap-2">
-                  {(Object.keys(ACCENT_HEX) as AccentKey[]).map((key) => (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => setConfig((p) => ({ ...p, accent: key }))}
-                      className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
-                        config.accent === key
-                          ? 'border-slate-900 bg-slate-100 dark:border-white dark:bg-slate-800'
-                          : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
-                      }`}
-                    >
-                      <span
-                        className="h-3 w-3 rounded-full"
-                        style={{ background: ACCENT_HEX[key].main }}
-                      />
-                      <span className="text-slate-800 dark:text-slate-200">
-                        {ACCENT_HEX[key].label}
-                      </span>
-                    </button>
-                  ))}
+                <div className="mt-1.5 flex flex-wrap gap-2">
+                  {(Object.keys(ACCENT_HEX) as AccentKey[]).map((key) => {
+                    const selected = draftConfig.accent === key;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        aria-pressed={selected}
+                        onClick={() => handleChooseAccent(key)}
+                        className={`inline-flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-semibold ${
+                          selected
+                            ? 'border-slate-900 bg-slate-100 dark:border-white dark:bg-slate-800'
+                            : 'border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900'
+                        }`}
+                      >
+                        <span
+                          className="h-3 w-3 rounded-full"
+                          style={{ background: ACCENT_HEX[key].main }}
+                        />
+                        <span className="text-slate-800 dark:text-slate-200">
+                          {ACCENT_HEX[key].label}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -976,12 +1338,13 @@ export const AppBuilderLab: React.FC<LabProps> = ({
                   ['includeSampleData', 'Starter Sample Data'],
                 ] as const
               ).map(([field, label]) => {
-                const enabled = config[field];
+                const enabled = draftConfig[field];
                 return (
                   <button
                     key={field}
                     type="button"
-                    onClick={() => setConfig((p) => ({ ...p, [field]: !p[field] }))}
+                    aria-pressed={enabled}
+                    onClick={() => handleToggleOption(field)}
                     className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
                       enabled
                         ? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-200'
@@ -1052,6 +1415,7 @@ export const AppBuilderLab: React.FC<LabProps> = ({
             <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
               <button
                 type="button"
+                aria-pressed={studioTab === 'preview'}
                 onClick={() => setStudioTab('preview')}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold ${
                   studioTab === 'preview'
@@ -1064,6 +1428,7 @@ export const AppBuilderLab: React.FC<LabProps> = ({
               </button>
               <button
                 type="button"
+                aria-pressed={studioTab === 'code'}
                 onClick={() => setStudioTab('code')}
                 className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold ${
                   studioTab === 'code'
@@ -1080,10 +1445,11 @@ export const AppBuilderLab: React.FC<LabProps> = ({
           {studioTab === 'preview' ? (
             <div className="mt-4 overflow-hidden rounded-xl border border-slate-300 bg-white shadow-inner dark:border-slate-700">
               <iframe
-                key={`${config.kind}-${bugActive ? 'bug' : 'ok'}-${renderNonce}`}
+                ref={iframeRef}
+                key={`${activeConfig.kind}-${bugActive ? 'bug' : 'ok'}-${renderNonce}`}
                 title="Live Stateful Mini-App Preview"
                 srcDoc={srcDoc}
-                sandbox="allow-scripts allow-same-origin allow-forms"
+                sandbox="allow-scripts allow-forms"
                 className="h-[420px] w-full bg-white"
               />
             </div>
@@ -1094,6 +1460,7 @@ export const AppBuilderLab: React.FC<LabProps> = ({
                   <button
                     key={t}
                     type="button"
+                    aria-pressed={codeTab === t}
                     onClick={() => setCodeTab(t)}
                     className={`rounded-lg border px-2.5 py-1 font-mono text-xs font-bold ${
                       codeTab === t
@@ -1106,7 +1473,11 @@ export const AppBuilderLab: React.FC<LabProps> = ({
                 ))}
               </div>
               <pre className="h-[378px] overflow-auto rounded-xl bg-slate-950 p-3.5 font-mono text-[11px] leading-relaxed text-slate-100">
-                {codeTab === 'js' ? files.js : codeTab === 'html' ? files.html : files.css}
+                {codeTab === 'js'
+                  ? displayFiles.js
+                  : codeTab === 'html'
+                    ? displayFiles.html
+                    : displayFiles.css}
               </pre>
             </div>
           )}
@@ -1130,7 +1501,7 @@ export const AppBuilderLab: React.FC<LabProps> = ({
             </div>
             <p className="mt-1 text-xs text-amber-900/90 dark:text-amber-200/90">
               Every app hits bugs! Pro AI builders don&apos;t panic or say &quot;it broke&quot; — they copy the{' '}
-              <strong>exact Console error</strong> and ask AI to explain & patch it.
+              <strong>exact Console error</strong> and ask AI to explain &amp; patch it.
             </p>
 
             <div className="mt-3 flex flex-wrap gap-2">
@@ -1161,29 +1532,29 @@ export const AppBuilderLab: React.FC<LabProps> = ({
                   type="button"
                   onClick={handleDiagnoseWithAi}
                   disabled={diagnosing}
-                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
+                  className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-60 dark:bg-amber-500 dark:text-slate-950 dark:hover:bg-amber-400"
                 >
                   {diagnosing ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : (
                     <Wrench className="h-3.5 w-3.5" />
                   )}
-                  3. Ask AI to Explain & Patch This Error
+                  3. Ask AI to Explain &amp; Patch This Error
                 </button>
 
                 {aiDiagnosis && (
                   <div className="space-y-2 rounded-xl border border-emerald-300 bg-white p-3 text-xs dark:border-emerald-800 dark:bg-slate-900">
                     <div className="font-bold text-emerald-700 dark:text-emerald-400">
-                      AI Diagnosis & Patch:
+                      AI Diagnosis &amp; Patch:
                     </div>
                     <p className="whitespace-pre-wrap text-slate-700 dark:text-slate-200">
                       {aiDiagnosis}
                     </p>
                     <pre className="overflow-x-auto rounded-lg bg-rose-950/90 p-2 font-mono text-[10px] text-rose-200">
-                      - {files.bugBefore}
+                      - {displayFiles.bugBefore}
                     </pre>
                     <pre className="overflow-x-auto rounded-lg bg-emerald-950/90 p-2 font-mono text-[10px] text-emerald-200">
-                      + {files.bugAfter}
+                      + {displayFiles.bugAfter}
                     </pre>
                     <button
                       type="button"
@@ -1191,7 +1562,7 @@ export const AppBuilderLab: React.FC<LabProps> = ({
                       className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2 text-xs font-bold text-white hover:bg-emerald-500"
                     >
                       <CheckCircle2 className="h-4 w-4" />
-                      4. Apply AI Fix & Retest App
+                      4. Apply AI Fix &amp; Retest App
                     </button>
                   </div>
                 )}
@@ -1265,10 +1636,10 @@ export const AppBuilderLab: React.FC<LabProps> = ({
               Export Working App
             </button>
 
-            {exportPath && (
+            {exportPath && !exportSimulated && (
               <button
                 type="button"
-                onClick={() => openPath(exportPath)}
+                onClick={handleOpenExportFolder}
                 className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-400 bg-white px-3.5 py-2.5 text-xs font-bold text-emerald-800 hover:bg-emerald-50 dark:border-emerald-700 dark:bg-slate-900 dark:text-emerald-200"
               >
                 <FolderOpen className="h-4 w-4" />

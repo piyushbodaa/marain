@@ -2,7 +2,9 @@ package app.marain.learn.data
 
 import android.content.Context
 import app.marain.learn.data.model.Curriculum
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.decodeFromStream
 import java.io.InputStream
 
 object CurriculumParser {
@@ -13,9 +15,10 @@ object CurriculumParser {
 
   fun parse(rawJson: String): Curriculum = json.decodeFromString(Curriculum.serializer(), rawJson)
 
+  @OptIn(ExperimentalSerializationApi::class)
   fun parse(inputStream: InputStream): Curriculum =
-    inputStream.bufferedReader(Charsets.UTF_8).use { reader ->
-      parse(reader.readText())
+    inputStream.use { stream ->
+      json.decodeFromStream(Curriculum.serializer(), stream)
     }
 }
 
@@ -25,12 +28,17 @@ class CurriculumRepository(private val context: Context) {
 
   fun loadCurriculum(): Curriculum {
     cached?.let { return it }
-    val parsed = context.assets.open(ASSET_FILE_NAME).use { stream ->
-      CurriculumParser.parse(stream)
+    return synchronized(this) {
+      cached?.let { return@synchronized it }
+      val parsed = context.assets.open(ASSET_FILE_NAME).use { stream ->
+        CurriculumParser.parse(stream)
+      }
+      cached = parsed
+      parsed
     }
-    cached = parsed
-    return parsed
   }
+
+  fun loadCurriculumResult(): Result<Curriculum> = runCatching { loadCurriculum() }
 
   companion object {
     const val ASSET_FILE_NAME = "curriculum.json"

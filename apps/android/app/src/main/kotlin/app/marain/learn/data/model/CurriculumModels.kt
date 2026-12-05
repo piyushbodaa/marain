@@ -13,29 +13,60 @@ data class Curriculum(
   val glossary: List<GlossaryTerm>,
   val labs: List<LabInfo>,
 ) {
-  val totalChapters: Int
-    get() = modules.sumOf { it.chapters.size }
-
-  fun orderedModules(): List<CurriculumModule> =
+  // Delegated `by lazy` properties have no backing field and are automatically excluded from
+  // kotlinx.serialization while providing O(1) / allocation-free lookups after first access.
+  private val orderedModulesCached: List<CurriculumModule> by lazy(LazyThreadSafetyMode.PUBLICATION) {
     modules.sortedBy { it.number }
+  }
 
-  fun findModule(moduleId: String): CurriculumModule? =
-    modules.firstOrNull { it.id == moduleId }
+  private val allChaptersOrderedCached: List<Chapter> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    orderedModulesCached.flatMap { mod -> mod.chapters.sortedBy { it.number } }
+  }
 
-  fun findChapter(chapterId: String): Chapter? =
-    modules.asSequence().flatMap { it.chapters.asSequence() }.firstOrNull { it.id == chapterId }
+  private val modulesById: Map<String, CurriculumModule> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    modules.associateBy { it.id }
+  }
 
-  fun findModuleForChapter(chapterId: String): CurriculumModule? =
-    modules.firstOrNull { module -> module.chapters.any { it.id == chapterId } }
+  private val chaptersById: Map<String, Chapter> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    buildMap {
+      modules.forEach { module ->
+        module.chapters.forEach { chapter -> put(chapter.id, chapter) }
+      }
+    }
+  }
 
-  fun findGlossaryTerm(termId: String): GlossaryTerm? =
-    glossary.firstOrNull { it.id == termId }
+  private val moduleForChapterId: Map<String, CurriculumModule> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    buildMap {
+      modules.forEach { module ->
+        module.chapters.forEach { chapter -> put(chapter.id, module) }
+      }
+    }
+  }
 
-  fun findLab(labId: String?): LabInfo? =
-    if (labId == null) null else labs.firstOrNull { it.id == labId }
+  private val glossaryById: Map<String, GlossaryTerm> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    glossary.associateBy { it.id }
+  }
 
-  fun allChaptersOrdered(): List<Chapter> =
-    modules.sortedBy { it.number }.flatMap { mod -> mod.chapters.sortedBy { it.number } }
+  private val labsById: Map<String, LabInfo> by lazy(LazyThreadSafetyMode.PUBLICATION) {
+    labs.associateBy { it.id }
+  }
+
+  val totalChapters: Int
+    get() = allChaptersOrderedCached.size
+
+  fun orderedModules(): List<CurriculumModule> = orderedModulesCached
+
+  fun findModule(moduleId: String): CurriculumModule? = modulesById[moduleId]
+
+  fun findChapter(chapterId: String): Chapter? = chaptersById[chapterId]
+
+  fun findModuleForChapter(chapterId: String): CurriculumModule? = moduleForChapterId[chapterId]
+
+  fun findGlossaryTerm(termId: String): GlossaryTerm? = glossaryById[termId]
+
+  fun findLab(labId: String?): LabInfo? = if (labId == null) null else labsById[labId]
+
+  fun allChaptersOrdered(): List<Chapter> = allChaptersOrderedCached
 }
 
 @Serializable

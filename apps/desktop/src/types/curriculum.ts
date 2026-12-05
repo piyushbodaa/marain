@@ -1,3 +1,5 @@
+import type { LabId } from './ipc';
+
 export type CalloutType = 'tip' | 'myth' | 'example' | 'warning';
 
 export interface ChapterAnalogy {
@@ -28,6 +30,16 @@ export interface QuizQuestion {
   explanation: string;
 }
 
+export interface MasteryCheck {
+  id: string;
+  title: string;
+  subtitle: string;
+  passThreshold: number;
+  xpReward: number;
+  estimatedMinutes: number;
+  questions: QuizQuestion[];
+}
+
 export interface Chapter {
   id: string;
   moduleId: string;
@@ -40,7 +52,7 @@ export interface Chapter {
   sections: ChapterSection[];
   keyTakeaways: string[];
   glossaryTermIds: string[];
-  relatedLabId?: string | null;
+  relatedLabId?: LabId | null;
   quiz: QuizQuestion[];
 }
 
@@ -52,8 +64,9 @@ export interface CurriculumModule {
   icon: string;
   accentHex: string;
   estimatedMinutes: number;
-  recommendedLabId?: string | null;
+  recommendedLabId?: LabId | null;
   chapters: Chapter[];
+  masteryCheck: MasteryCheck;
 }
 
 export type GlossaryCategory =
@@ -73,8 +86,8 @@ export interface GlossaryTerm {
   example: string;
 }
 
-export interface LabMetadata {
-  id: string;
+export interface LabInfo {
+  id: LabId;
   title: string;
   subtitle: string;
   difficulty: 'Beginner' | 'Hands-On' | 'Builder' | string;
@@ -82,7 +95,10 @@ export interface LabMetadata {
   xpReward: number;
   moduleId: string;
   description: string;
+  desktopOnly: boolean;
 }
+
+export type LabMetadata = LabInfo;
 
 export interface CurriculumData {
   version: string;
@@ -90,5 +106,5 @@ export interface CurriculumData {
   tagline: string;
   modules: CurriculumModule[];
   glossary: GlossaryTerm[];
-  labs: LabMetadata[];
+  labs: LabInfo[];
 }

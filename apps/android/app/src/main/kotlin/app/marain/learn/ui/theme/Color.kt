@@ -21,7 +21,7 @@ val LightOnSurface = Color(0xFF141413)
 val LightOnSurfaceVariant = Color(0xFF4F4D47)
 val LightInkMuted = Color(0xFF625F57)
 val LightOutline = Color(0xFF878379)
-val LightOutlineVariant = Color(0xFF8E8A80)
+val LightOutlineVariant = Color(0xFF8A867C)
 val LightHairlineDivider = Color(0xFFE3E0D8)
 
 // Warm Sepia — Long-form Book Reading Paper
@@ -59,7 +59,7 @@ val DarkOnSurface = Color(0xFFF3F1EC)
 val DarkOnSurfaceVariant = Color(0xFFC2BEB5)
 val DarkInkMuted = Color(0xFFA5A198)
 val DarkOutline = Color(0xFF6E7684)
-val DarkOutlineVariant = Color(0xFF616A78)
+val DarkOutlineVariant = Color(0xFF6A7482)
 val DarkHairlineDivider = Color(0xFF2E343D)
 
 @Immutable
@@ -67,7 +67,6 @@ data class UnitEditorialPalette(
   val fill: Color,
   val lip: Color,
   val accent: Color,
-  val subtleTint: Color,
   val onFill: Color = Color.White,
   val onFillMuted: Color = Color.White.copy(alpha = 0.92f),
 )
@@ -84,43 +83,36 @@ fun editorialUnitPalette(unitNumber: Int, isDark: Boolean = false): UnitEditoria
         fill = Color(0xFF21785E),
         lip = Color(0xFF144E3D),
         accent = Color(0xFF58C49E),
-        subtleTint = Color(0xFF162C24),
       )
       2 -> UnitEditorialPalette(
         fill = Color(0xFF3664DA),
         lip = Color(0xFF214196),
         accent = Color(0xFF8CB2F8),
-        subtleTint = Color(0xFF162138),
       )
       3 -> UnitEditorialPalette(
         fill = Color(0xFFA84E0A),
         lip = Color(0xFF743505),
         accent = Color(0xFFF2B649),
-        subtleTint = Color(0xFF2B2012),
       )
       4 -> UnitEditorialPalette(
         fill = Color(0xFF7C42E0),
         lip = Color(0xFF53289E),
         accent = Color(0xFFC29DFF),
-        subtleTint = Color(0xFF221933),
       )
       5 -> UnitEditorialPalette(
         fill = Color(0xFFC02966),
         lip = Color(0xFF871945),
         accent = Color(0xFFF486B2),
-        subtleTint = Color(0xFF2F1722),
       )
       6 -> UnitEditorialPalette(
         fill = Color(0xFF15758D),
         lip = Color(0xFF0C4D5E),
         accent = Color(0xFF5DC7DE),
-        subtleTint = Color(0xFF14272D),
       )
       else -> UnitEditorialPalette(
         fill = Color(0xFF865E40),
         lip = Color(0xFF5B3F29),
         accent = Color(0xFFD9B08E),
-        subtleTint = Color(0xFF261E18),
       )
     }
   }
@@ -130,43 +122,36 @@ fun editorialUnitPalette(unitNumber: Int, isDark: Boolean = false): UnitEditoria
       fill = Color(0xFF1B4D3E),
       lip = Color(0xFF11352A),
       accent = Color(0xFF1B4D3E),
-      subtleTint = Color(0xFFEAF2EF),
     )
     2 -> UnitEditorialPalette(
       fill = Color(0xFF1E40AF),
       lip = Color(0xFF142B78),
       accent = Color(0xFF1E40AF),
-      subtleTint = Color(0xFFEDF1FB),
     )
     3 -> UnitEditorialPalette(
       fill = Color(0xFF9A4306),
       lip = Color(0xFF6E2E03),
       accent = Color(0xFF9A4306),
-      subtleTint = Color(0xFFFBF3EB),
     )
     4 -> UnitEditorialPalette(
       fill = Color(0xFF5B21B6),
       lip = Color(0xFF3E1480),
       accent = Color(0xFF5B21B6),
-      subtleTint = Color(0xFFF2EEFB),
     )
     5 -> UnitEditorialPalette(
       fill = Color(0xFF9D174D),
       lip = Color(0xFF6E0E35),
       accent = Color(0xFF9D174D),
-      subtleTint = Color(0xFFF9EEF2),
     )
     6 -> UnitEditorialPalette(
       fill = Color(0xFF0F5A6E),
       lip = Color(0xFF093D4B),
       accent = Color(0xFF0F5A6E),
-      subtleTint = Color(0xFFEBF4F6),
     )
     else -> UnitEditorialPalette(
       fill = Color(0xFF4A3525),
       lip = Color(0xFF2E2015),
       accent = Color(0xFF4A3525),
-      subtleTint = Color(0xFFF3EFEA),
     )
   }
 }
@@ -183,9 +168,6 @@ data class MarainExtendedColors(
   val masteredGoldLip: Color,
   val onMasteredGold: Color,
   val streakAccent: Color,
-  val streakContainer: Color,
-  val xpAccent: Color,
-  val xpContainer: Color,
   val heartAccent: Color,
   val correctAccent: Color,
   val correctLip: Color,
@@ -220,9 +202,6 @@ val LightMarainColors = MarainExtendedColors(
   masteredGoldLip = Color(0xFF784203),
   onMasteredGold = Color(0xFFFFFFFF),
   streakAccent = Color(0xFF945200),
-  streakContainer = Color(0xFFF8F1E3),
-  xpAccent = Color(0xFF1B4D3E),
-  xpContainer = Color(0xFFEAF2EF),
   heartAccent = Color(0xFFB82924),
   correctAccent = Color(0xFF166547),
   correctLip = Color(0xFF0E4530),
@@ -257,9 +236,6 @@ val SepiaMarainColors = MarainExtendedColors(
   masteredGoldLip = Color(0xFF703D03),
   onMasteredGold = Color(0xFFFFFFFF),
   streakAccent = Color(0xFF854800),
-  streakContainer = Color(0xFFF0E3C7),
-  xpAccent = Color(0xFF1B4D3E),
-  xpContainer = Color(0xFFE1EBE5),
   heartAccent = Color(0xFFA82520),
   correctAccent = Color(0xFF165C42),
   correctLip = Color(0xFF0E3E2C),
@@ -294,9 +270,6 @@ val DarkMarainColors = MarainExtendedColors(
   masteredGoldLip = Color(0xFFA8761A),
   onMasteredGold = Color(0xFF1C1202),
   streakAccent = Color(0xFFF2B649),
-  streakContainer = Color(0xFF282114),
-  xpAccent = Color(0xFF58C49E),
-  xpContainer = Color(0xFF162C24),
   heartAccent = Color(0xFFF4766D),
   correctAccent = Color(0xFF4FC49A),
   correctLip = Color(0xFF298061),

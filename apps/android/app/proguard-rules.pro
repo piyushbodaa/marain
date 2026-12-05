@@ -1,33 +1,48 @@
 # Marain R8 / ProGuard keep rules
+# kotlinx-serialization-core ships its own consumer ProGuard rules; keep only Marain's
+# @Serializable data models, their Companion serializer factories, generated $$serializer
+# classes, and reflective ViewModel constructors.
 
-# Preserve Kotlin metadata and annotations required by kotlinx.serialization and Compose
+# Preserve annotations, generics, and Kotlin metadata required by serialization & Compose
 -keepattributes *Annotation*, InnerClasses, Signature, EnclosingMethod
 -keep class kotlin.Metadata { *; }
 
-# Keep kotlinx.serialization runtime and generated serializers
--keep,includedescriptorclasses class kotlinx.serialization.** { *; }
--dontwarn kotlinx.serialization.**
-
-# Keep all @Serializable models, Companion objects, and generated $$serializer classes
--keepclassmembers class * {
-    @kotlinx.serialization.Serializable <fields>;
-}
--keep,includedescriptorclasses class **$$serializer {
+# Keep @Serializable curriculum models, Companion objects, and generated $$serializer classes
+-keep,includedescriptorclasses @kotlinx.serialization.Serializable class app.marain.learn.data.model.** {
     *;
 }
--keepclassmembers class * {
-    *** Companion;
-}
--keepclasseswithmembers class * {
-    public <init>(...);
+-keep,includedescriptorclasses class app.marain.learn.data.model.**$Companion {
     kotlinx.serialization.KSerializer serializer(...);
 }
+-keep,includedescriptorclasses class app.marain.learn.data.model.**$$serializer {
+    *;
+}
 
-# Explicitly keep Marain data & curriculum models (and enums) used in JSON assets & SharedPreferences
--keep,includedescriptorclasses class app.marain.learn.data.** { *; }
--keepclassmembers enum app.marain.learn.data.** {
+# Keep @Serializable persisted UserProgress model & preference enums
+-keep,includedescriptorclasses @kotlinx.serialization.Serializable class app.marain.learn.data.UserProgress {
+    *;
+}
+-keep,includedescriptorclasses class app.marain.learn.data.UserProgress$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses class app.marain.learn.data.UserProgress$$serializer {
+    *;
+}
+-keep,includedescriptorclasses @kotlinx.serialization.Serializable enum app.marain.learn.data.ReadingTheme {
     public static **[] values();
     public static ** valueOf(java.lang.String);
+    *;
+}
+-keep,includedescriptorclasses class app.marain.learn.data.ReadingTheme$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
+}
+-keep,includedescriptorclasses @kotlinx.serialization.Serializable enum app.marain.learn.data.FontScaleOption {
+    public static **[] values();
+    public static ** valueOf(java.lang.String);
+    *;
+}
+-keep,includedescriptorclasses class app.marain.learn.data.FontScaleOption$Companion {
+    kotlinx.serialization.KSerializer serializer(...);
 }
 
 # Keep AndroidX ViewModel constructors instantiated reflectively by viewModels()

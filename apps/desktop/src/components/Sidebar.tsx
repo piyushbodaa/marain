@@ -7,12 +7,11 @@ import {
   FlaskConical,
   KeyRound,
   ShieldCheck,
-  Sparkles,
   Zap,
 } from 'lucide-react';
 import type { LabDefinition, LabId } from '../labs';
-import type { UserProgress } from '../types/ipc';
-import { getLevelInfo } from '../utils/progress';
+import type { ApiSettings, UserProgress } from '../types/ipc';
+import { getLevelInfo, isApiConfigByokReady } from '../utils/progress';
 import { LabIcon } from '../utils/moduleIcons';
 
 export type NavSection = 'home' | 'learn' | 'lab' | 'glossary' | 'settings';
@@ -22,6 +21,8 @@ interface SidebarProps {
   activeLabId: LabId | null;
   labs: LabDefinition[];
   progress: UserProgress;
+  apiConfig: ApiSettings;
+  completedChapterCount: number;
   totalChapters: number;
   totalGlossaryTerms: number;
   onSelectSection: (section: NavSection) => void;
@@ -33,37 +34,40 @@ export const Sidebar: React.FC<SidebarProps> = ({
   activeLabId,
   labs,
   progress,
+  apiConfig,
+  completedChapterCount,
   totalChapters,
   totalGlossaryTerms,
   onSelectSection,
   onSelectLab,
 }) => {
   const level = getLevelInfo(progress.xp);
-  const completedChapterCount = progress.completedChapters.length;
-  const completedLabSet = new Set(progress.completedLabs);
-  const isByok = progress.apiConfig.mode === 'byok';
+  const validLabIds = new Set(labs.map((l) => l.id));
+  const completedLabSet = new Set(progress.completedLabs.filter((id) => validLabIds.has(id as LabId)));
+  const byokReady = isApiConfigByokReady(apiConfig);
+  const byokNeedsKey = apiConfig.mode === 'byok' && !byokReady;
 
   return (
     <aside className="flex h-full w-64 shrink-0 flex-col border-r border-slate-200/90 bg-white/95 dark:border-slate-800 dark:bg-slate-900/95">
       {/* Brand Header */}
       <div className="flex items-center gap-3 border-b border-slate-200/80 px-4 py-4 dark:border-slate-800">
-        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-500 via-teal-600 to-blue-600 text-white shadow-sm">
-          <Sparkles className="h-5 w-5" />
+        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-[#124532] via-[#1B6044] to-[#237A57] text-[#FAF6EA] ring-1 ring-amber-400/40 shadow-sm">
+          <span className="font-serif text-lg font-extrabold tracking-tight text-amber-200">M</span>
         </div>
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
             <span className="truncate text-base font-bold tracking-tight text-slate-900 dark:text-white">
-              Zero2AI Studio
+              Marain Studio
             </span>
           </div>
           <p className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            Zero to Building with AI
+            From Zero to Fluent in AI
           </p>
         </div>
       </div>
 
       {/* Main Scrollable Navigation */}
-      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
+      <nav aria-label="Main navigation" className="flex-1 space-y-6 overflow-y-auto px-3 py-4">
         {/* Core Destinations */}
         <div className="space-y-1">
           <p className="px-2.5 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:text-slate-500">
@@ -73,6 +77,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectSection('home')}
+            aria-current={activeSection === 'home' ? 'page' : undefined}
             className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               activeSection === 'home'
                 ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/70'
@@ -86,6 +91,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectSection('learn')}
+            aria-current={activeSection === 'learn' ? 'page' : undefined}
             className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               activeSection === 'learn'
                 ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/70'
@@ -102,6 +108,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectSection('glossary')}
+            aria-current={activeSection === 'glossary' ? 'page' : undefined}
             className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               activeSection === 'glossary'
                 ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/70'
@@ -124,7 +131,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               Try &amp; Build Labs
             </p>
             <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
-              {progress.completedLabs.length}/{labs.length}
+              {completedLabSet.size}/{labs.length}
             </span>
           </div>
 
@@ -136,6 +143,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 key={lab.id}
                 type="button"
                 onClick={() => onSelectLab(lab.id)}
+                aria-current={isSelected ? 'page' : undefined}
                 className={`group flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm transition-colors ${
                   isSelected
                     ? 'bg-blue-50 font-semibold text-blue-800 ring-1 ring-blue-200/80 dark:bg-blue-950/60 dark:text-blue-200 dark:ring-blue-800/70'
@@ -174,6 +182,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
           <button
             type="button"
             onClick={() => onSelectSection('settings')}
+            aria-current={activeSection === 'settings' ? 'page' : undefined}
             className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${
               activeSection === 'settings'
                 ? 'bg-emerald-50 text-emerald-800 ring-1 ring-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:ring-emerald-800/70'
@@ -184,13 +193,21 @@ export const Sidebar: React.FC<SidebarProps> = ({
             <span className="flex-1 text-left">API &amp; Mode</span>
             <span
               className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                isByok
+                byokReady
                   ? 'bg-violet-100 text-violet-700 dark:bg-violet-950 dark:text-violet-300'
-                  : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
+                  : byokNeedsKey
+                    ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                    : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
               }`}
             >
-              {isByok ? <Zap className="h-2.5 w-2.5" /> : <ShieldCheck className="h-2.5 w-2.5" />}
-              {isByok ? 'BYOK' : 'Free'}
+              {byokReady ? (
+                <Zap className="h-2.5 w-2.5" />
+              ) : byokNeedsKey ? (
+                <KeyRound className="h-2.5 w-2.5" />
+              ) : (
+                <ShieldCheck className="h-2.5 w-2.5" />
+              )}
+              {byokReady ? 'BYOK' : byokNeedsKey ? 'Key?' : 'Free'}
             </span>
           </button>
         </div>

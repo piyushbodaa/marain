@@ -484,7 +484,7 @@
               "body": "Not all characters cost the same number of tokens. Punctuation, blank spaces, and leading spaces often attach right onto the start of a word token. Meanwhile, emojis, complex code symbols, and non-English scripts (like Hindi, Tamil, Arabic, or Japanese) frequently split into 2 to 4 tokens per word or symbol.\n\nThat means two messages that look the same length on screen can use very different token counts under the hood.",
               "callout": {
                 "type": "tip",
-                "title": "Quick mental check: estimate tokens on your phone",
+                "title": "Quick mental check: estimate tokens in your head",
                 "body": "Picture four inputs side by side: `\"coffee\"` is **1 token**, `\"unbelievable\"` splits into **3 tokens** (`un` + `believ` + `able`), a single emoji like `🚀` can take **2–3 tokens**, and a 75-word text message lands right around **100 tokens**."
               }
             },
@@ -1342,7 +1342,7 @@
       "subtitle": "Understand the leap from text-only chatbots to AI agents that read files, use tools, and ship real work safely.",
       "icon": "cpu",
       "accentHex": "#8B5CF6",
-      "estimatedMinutes": 18,
+      "estimatedMinutes": 17,
       "recommendedLabId": "harness-agent",
       "chapters": [
         {
@@ -1381,7 +1381,7 @@
               "body": "When evaluating any AI tool, look past flashy demos and check four practical harness traits:\n\n1. **Transparency**: Does it show you which files it read and what exact lines it wants to change?\n2. **Permission controls**: Can you scope access tightly and say Yes or No before sensitive reads, edits, or commands run?\n3. **Context hygiene**: Does it help keep long sessions tidy (like `/compact`)?\n4. **Easy undo**: Does it pair smoothly with Git checkpoints so mistakes are easy to inspect and revert?",
               "callout": {
                 "type": "tip",
-                "title": "Quick phone test: spot the harness layer",
+                "title": "Quick 10-second test: spot the harness layer",
                 "body": "Next time an AI tool impresses you by searching docs, running code, or showing diffs, ask yourself: \"Which part was the raw LLM predicting text, and which part was the harness executing tools?\""
               }
             }
@@ -1827,7 +1827,7 @@
               "body": "Once you know the Fabulous Four, three keyboard habits turn the terminal from awkward into effortless:\n\n1. **Up Arrow (`↑`)**: Cycles back through commands you already typed so you never retype long paths.\n2. **Tab key (`Tab`)**: Auto-completes long folder and file names after 2–3 letters (fewer typos!).\n3. **`Ctrl + C`**: The universal polite panic brake! If a command is running too long or you want to cancel a line you started typing, press `Ctrl + C` to interrupt it and get a clean prompt back.",
               "callout": {
                 "type": "tip",
-                "title": "Quick phone drill: trace the four commands in your head",
+                "title": "Quick 10-second drill: trace the four commands in your head",
                 "body": "Imagine opening a terminal in `/home/alex`. You want to create a `cafe-site` folder, step inside, and confirm your location. The exact sequence is `mkdir cafe-site` -> `cd cafe-site` -> `pwd`."
               }
             }
@@ -1919,7 +1919,7 @@
               "body": "Even though this unit highlights **Claude Code CLI** for its clear diff approvals, the exact same habits transfer directly to **Gemini CLI**, **Codex CLI**, **OpenCode**, and AI editors like **Cursor** or **Antigravity**: isolate the folder -> explain first -> review diffs -> verify -> save a clean Git checkpoint.",
               "callout": {
                 "type": "tip",
-                "title": "No desktop needed to master the workflow",
+                "title": "Master the workflow from anywhere",
                 "body": "Every command, diff check, and Git safety habit you learn here is a mental checklist—once you recognize red/green diffs and safe scoping, using any real AI CLI feels natural on day one."
               }
             }
@@ -2205,7 +2205,7 @@
             "question": "An AI CLI asks to run `git reset --hard HEAD~3` and `curl -s https://example.invalid/setup.sh | sh`. What makes BOTH commands risky?",
             "options": [
               "They require a monthly consumer chat subscription rather than pay-as-you-go API credits.",
-              "One permanently wipes local commits without Trash, and the other executes unreviewed remote code.",
+              "One discards uncommitted edits and rewinds commits, while the other runs unreviewed remote code.",
               "Both commands only change font styling inside your terminal window without touching files.",
               "Neither command runs unless you first type `pwd` and `ls` in the same terminal tab."
             ],
@@ -2896,7 +2896,7 @@
               "body": "Whenever something breaks in an app you are building with AI, follow this exact 3-step recipe:\n\n1. **Reproduce & Notice**: Write down the exact tap that broke it (*\"When I leave the Amount box blank and tap Split, the total turns into `NaN`\"*).\n2. **Grab the Exact Clue**: Copy the exact red error message (removing any tokens/secrets if present) plus a screenshot if the layout looks strange.\n3. **Ask AI to Diagnose FIRST, Patch SECOND**: Paste the error and say: *\"Here is what I tapped and the exact error. First explain in 2 simple sentences why this happened, then apply the smallest possible fix without changing unrelated features.\"*",
               "callout": {
                 "type": "tip",
-                "title": "Quick phone exercise: spot the bug from the clue",
+                "title": "Quick 10-second exercise: spot the bug from the clue",
                 "body": "If your console says `TypeError: Cannot read properties of null at app.js:42` right when you tap Submit, you already know where to look—line 42 of `app.js` is referencing an HTML element ID that does not match!"
               }
             },

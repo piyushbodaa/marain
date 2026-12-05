@@ -6,15 +6,24 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -28,13 +37,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import app.marain.learn.data.FontScaleOption
 import app.marain.learn.data.ProgressEngine
 import app.marain.learn.data.ReadingTheme
@@ -43,7 +53,6 @@ import app.marain.learn.data.model.Curriculum
 import app.marain.learn.ui.components.EditorialProgressBar
 import app.marain.learn.ui.components.ReadingAppearanceControls
 import app.marain.learn.ui.theme.LocalMarainColors
-import app.marain.learn.ui.theme.PlusJakartaSansFontFamily
 import app.marain.learn.ui.theme.editorialUnitPalette
 
 @Composable
@@ -60,17 +69,38 @@ fun ProgressScreen(
   modifier: Modifier = Modifier,
 ) {
   val marain = LocalMarainColors.current
-  val rankProgress = ProgressEngine.fluencyRank(progress, curriculum)
-  val effectiveStreak = ProgressEngine.effectiveStreakDays(progress, todayEpochDay)
-  val todayXp = ProgressEngine.todayXpEarned(progress, todayEpochDay)
-  val dailyFraction = ProgressEngine.dailyGoalFraction(progress, todayEpochDay)
-  val dailyGoalHit = ProgressEngine.isDailyGoalReached(progress, todayEpochDay)
-  val accuracy = ProgressEngine.quizAccuracyPercent(progress)
-  val orderedModules = curriculum.orderedModules()
-  val milestones = ProgressEngine.milestones(progress, curriculum, todayEpochDay)
+  val rankProgress = remember(progress, curriculum) {
+    ProgressEngine.fluencyRank(progress, curriculum)
+  }
+  val effectiveStreak = remember(progress, todayEpochDay) {
+    ProgressEngine.effectiveStreakDays(progress, todayEpochDay)
+  }
+  val todayXp = remember(progress, todayEpochDay) {
+    ProgressEngine.todayXpEarned(progress, todayEpochDay)
+  }
+  val dailyFraction = remember(progress, todayEpochDay) {
+    ProgressEngine.dailyGoalFraction(progress, todayEpochDay)
+  }
+  val dailyGoalHit = remember(progress, todayEpochDay) {
+    ProgressEngine.isDailyGoalReached(progress, todayEpochDay)
+  }
+  val accuracy = remember(progress) {
+    ProgressEngine.quizAccuracyPercent(progress)
+  }
+  val orderedModules = remember(curriculum) {
+    curriculum.orderedModules()
+  }
+  val milestones = remember(progress, curriculum, todayEpochDay) {
+    ProgressEngine.milestones(progress, curriculum, todayEpochDay)
+  }
+  val masteredPhrasesCount = remember(curriculum.glossary, progress.masteredPhraseIds) {
+    curriculum.glossary.count { it.id in progress.masteredPhraseIds }
+  }
 
   LazyColumn(
-    modifier = modifier.fillMaxSize(),
+    modifier = modifier
+      .fillMaxSize()
+      .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
     contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
     verticalArrangement = Arrangement.spacedBy(18.dp),
   ) {
@@ -102,16 +132,16 @@ fun ProgressScreen(
           ) {
             Box(
               modifier = Modifier
-                .size(54.dp)
+                .defaultMinSize(minWidth = 54.dp, minHeight = 54.dp)
                 .clip(RoundedCornerShape(12.dp))
-                .background(MaterialTheme.colorScheme.primary),
+                .background(MaterialTheme.colorScheme.primary)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
               contentAlignment = Alignment.Center,
             ) {
               Text(
                 text = rankProgress.currentTier.cefrCode,
-                fontFamily = PlusJakartaSansFontFamily,
+                style = MaterialTheme.typography.titleLarge,
                 fontWeight = FontWeight.ExtraBold,
-                fontSize = 20.sp,
                 color = MaterialTheme.colorScheme.onPrimary,
               )
             }
@@ -188,7 +218,9 @@ fun ProgressScreen(
               text = "DAILY PRACTICE HABIT",
               style = MaterialTheme.typography.labelSmall,
               color = marain.inkMuted,
+              modifier = Modifier.weight(1f),
             )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = "${progress.totalXp} Practice XP total",
               style = MaterialTheme.typography.labelMedium,
@@ -205,7 +237,9 @@ fun ProgressScreen(
               text = if (dailyGoalHit) "Today's practice goal hit" else "Today's practice goal",
               style = MaterialTheme.typography.bodySmall,
               color = if (dailyGoalHit) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+              modifier = Modifier.weight(1f),
             )
+            Spacer(modifier = Modifier.width(8.dp))
             Text(
               text = "$todayXp / ${ProgressEngine.DAILY_GOAL_XP} XP",
               style = MaterialTheme.typography.labelMedium,
@@ -228,7 +262,7 @@ fun ProgressScreen(
       }
     }
 
-    // 3. Crisp 2x3 Hairline Metrics Grid
+    // 3. Crisp 2x3 Hairline Metrics Grid (IntrinsicSize.Min keeps vertical hairlines aligned at any font scale)
     item(key = "metrics_table") {
       Surface(
         shape = RoundedCornerShape(14.dp),
@@ -236,7 +270,11 @@ fun ProgressScreen(
         border = BorderStroke(1.dp, marain.cardBorder),
       ) {
         Column(modifier = Modifier.fillMaxWidth()) {
-          Row(modifier = Modifier.fillMaxWidth()) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(IntrinsicSize.Min),
+          ) {
             StatGridCell(
               value = "${rankProgress.masteredUnitsCount}/${rankProgress.totalUnitsCount}",
               label = "Units",
@@ -264,7 +302,11 @@ fun ProgressScreen(
 
           HorizontalDivider(thickness = 1.dp, color = marain.hairlineDivider)
 
-          Row(modifier = Modifier.fillMaxWidth()) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .height(IntrinsicSize.Min),
+          ) {
             StatGridCell(
               value = "${effectiveStreak}d",
               label = "Streak",
@@ -282,7 +324,7 @@ fun ProgressScreen(
             )
             VerticalHairline(marain.hairlineDivider)
             StatGridCell(
-              value = "${progress.masteredPhraseIds.size}/${curriculum.glossary.size}",
+              value = "$masteredPhrasesCount/${curriculum.glossary.size}",
               label = "Phrases",
               sublabel = "Reviewed",
               accentColor = MaterialTheme.colorScheme.onSurface,
@@ -322,7 +364,7 @@ fun ProgressScreen(
               ) {
                 Box(
                   modifier = Modifier
-                    .size(30.dp)
+                    .defaultMinSize(minWidth = 30.dp, minHeight = 30.dp)
                     .clip(CircleShape)
                     .background(
                       when {
@@ -330,14 +372,13 @@ fun ProgressScreen(
                         unlocked -> MaterialTheme.colorScheme.primaryContainer
                         else -> MaterialTheme.colorScheme.surfaceVariant
                       },
-                    ),
+                    )
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                   contentAlignment = Alignment.Center,
                 ) {
                   Text(
                     text = tier.cefrCode,
-                    fontFamily = PlusJakartaSansFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 11.sp,
+                    style = MaterialTheme.typography.labelSmall,
                     color = when {
                       isCurrent -> MaterialTheme.colorScheme.onPrimary
                       unlocked -> MaterialTheme.colorScheme.onPrimaryContainer
@@ -397,23 +438,27 @@ fun ProgressScreen(
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+              .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
           ) {
             orderedModules.forEach { module ->
-              val status = ProgressEngine.unitMasteryStatus(progress, module)
+              val status = remember(progress, module) {
+                ProgressEngine.unitMasteryStatus(progress, module)
+              }
               val unitAccent = editorialUnitPalette(module.number, isDark = marain.isDark).accent
               Column(
                 modifier = Modifier
                   .fillMaxWidth()
+                  .heightIn(min = 48.dp)
                   .clip(RoundedCornerShape(8.dp))
-                  .clickable {
+                  .clickable(role = Role.Button) {
                     if (status.isMasteryCheckReady) {
                       onOpenMasteryCheck(module.id)
                     } else {
                       onOpenUnitGuidebook(module.id)
                     }
-                  },
+                  }
+                  .padding(horizontal = 4.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
                 Row(
@@ -509,7 +554,7 @@ fun ProgressScreen(
               ) {
                 Box(
                   modifier = Modifier
-                    .size(24.dp)
+                    .defaultMinSize(minWidth = 24.dp, minHeight = 24.dp)
                     .clip(CircleShape)
                     .background(if (milestone.unlocked) marain.masteredGold else MaterialTheme.colorScheme.surfaceVariant),
                   contentAlignment = Alignment.Center,
@@ -589,7 +634,8 @@ fun ProgressScreen(
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onOpenPrivacyPolicy)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onOpenPrivacyPolicy)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -608,7 +654,7 @@ fun ProgressScreen(
               }
               Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = "Open Privacy Policy",
+                contentDescription = null,
                 tint = marain.inkMuted,
                 modifier = Modifier.size(18.dp),
               )
@@ -619,7 +665,8 @@ fun ProgressScreen(
             Row(
               modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onReplayIntroStory)
+                .heightIn(min = 48.dp)
+                .clickable(role = Role.Button, onClick = onReplayIntroStory)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
@@ -638,7 +685,7 @@ fun ProgressScreen(
               }
               Icon(
                 imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-                contentDescription = "Replay intro",
+                contentDescription = null,
                 tint = marain.inkMuted,
                 modifier = Modifier.size(18.dp),
               )
@@ -670,9 +717,8 @@ private fun StatGridCell(
   ) {
     Text(
       text = value,
-      fontFamily = PlusJakartaSansFontFamily,
+      style = MaterialTheme.typography.titleLarge,
       fontWeight = FontWeight.ExtraBold,
-      fontSize = 18.sp,
       color = accentColor,
     )
     Text(
@@ -693,7 +739,7 @@ private fun VerticalHairline(color: Color) {
   Box(
     modifier = Modifier
       .width(1.dp)
-      .height(74.dp)
+      .fillMaxHeight()
       .background(color),
   )
 }

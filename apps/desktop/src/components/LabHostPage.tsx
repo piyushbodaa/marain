@@ -3,11 +3,14 @@ import {
   ArrowLeft,
   CheckCircle2,
   FlaskConical,
+  KeyRound,
   ShieldCheck,
   Sparkles,
   Zap,
 } from 'lucide-react';
-import type { ApiConfig, LabDefinition, LabId } from '../labs';
+import type { LabDefinition, LabId } from '../labs';
+import type { ApiSettings } from '../types/ipc';
+import { isApiConfigByokReady } from '../utils/progress';
 import { ErrorBoundary } from './ErrorBoundary';
 import { LabIcon } from '../utils/moduleIcons';
 
@@ -15,7 +18,7 @@ interface LabHostPageProps {
   lab: LabDefinition;
   allLabs: LabDefinition[];
   completedLabs: string[];
-  apiConfig: ApiConfig;
+  apiConfig: ApiSettings;
   justCompletedLabId: LabId | null;
   onCompleteLab: (labId: LabId, xp: number) => void;
   onSelectLab: (labId: LabId) => void;
@@ -36,7 +39,8 @@ export const LabHostPage: React.FC<LabHostPageProps> = ({
 }) => {
   const LabComponent = lab.component;
   const isCompleted = completedLabs.includes(lab.id);
-  const isByok = apiConfig.mode === 'byok';
+  const byokReady = isApiConfigByokReady(apiConfig);
+  const byokMissingKey = apiConfig.mode === 'byok' && !byokReady;
 
   return (
     <div className="flex h-full flex-col">
@@ -91,15 +95,22 @@ export const LabHostPage: React.FC<LabHostPageProps> = ({
               type="button"
               onClick={onOpenSettings}
               className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition ${
-                isByok
+                byokReady
                   ? 'border-violet-200 bg-violet-50 text-violet-800 hover:bg-violet-100 dark:border-violet-800 dark:bg-violet-950/60 dark:text-violet-300'
-                  : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
+                  : byokMissingKey
+                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300'
               }`}
             >
-              {isByok ? (
+              {byokReady ? (
                 <>
                   <Zap className="h-3.5 w-3.5" />
                   Live AI ({apiConfig.provider})
+                </>
+              ) : byokMissingKey ? (
+                <>
+                  <KeyRound className="h-3.5 w-3.5" />
+                  BYOK (Add Key)
                 </>
               ) : (
                 <>

@@ -1,6 +1,8 @@
 import { contextBridge, ipcRenderer } from 'electron';
 
-const zero2aiApi = {
+type ProviderId = 'openai' | 'anthropic' | 'gemini' | 'ollama';
+
+const studioBridgeApi = {
   exportProject: (folderName: string, files: Record<string, string>) =>
     ipcRenderer.invoke('zero2ai:exportProject', folderName, files),
 
@@ -11,7 +13,7 @@ const zero2aiApi = {
     ipcRenderer.invoke('zero2ai:runSafeCommand', command, cwd),
 
   testProviderCall: (req: {
-    provider: 'openai' | 'anthropic' | 'gemini' | 'ollama';
+    provider: ProviderId;
     apiKey?: string;
     baseUrl?: string;
     model: string;
@@ -27,6 +29,16 @@ const zero2aiApi = {
 
   saveProgress: (progress: unknown) =>
     ipcRenderer.invoke('zero2ai:saveProgress', progress),
+
+  saveApiKey: (provider: ProviderId, apiKey: string) =>
+    ipcRenderer.invoke('zero2ai:saveApiKey', provider, apiKey),
+
+  clearApiKey: (provider: ProviderId) =>
+    ipcRenderer.invoke('zero2ai:clearApiKey', provider),
+
+  getApiKeyStatus: () =>
+    ipcRenderer.invoke('zero2ai:getApiKeyStatus'),
 };
 
-contextBridge.exposeInMainWorld('zero2ai', zero2aiApi);
+contextBridge.exposeInMainWorld('zero2ai', studioBridgeApi);
+contextBridge.exposeInMainWorld('marain', studioBridgeApi);

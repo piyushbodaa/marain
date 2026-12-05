@@ -624,4 +624,315 @@ class ProgressEngineTest {
     assertEquals("ch-2-2", ProgressEngine.nextChapterAfter("ch-2-1", curriculum)?.id)
     assertNull(ProgressEngine.nextChapterAfter("ch-2-2", curriculum))
   }
+
+  @Test
+  fun high16_backwardClockSkewAndWestwardTimezoneTravel_neverDeadlocksStreakAndMatchesOutcome() {
+    val curriculum = sampleCurriculum(moduleCount = 2, chaptersPerModule = 2, masteryQuestionsPerModule = 4)
+    var state = UserProgress()
+
+    // Build a 2-day streak across day 100 -> day 101
+    state = ProgressEngine.markChapterRead(state, "ch-1-1", todayEpochDay = 100L)
+    state = ProgressEngine.markChapterRead(state, "ch-1-2", todayEpochDay = 101L)
+    assertEquals(2, state.currentStreakDays)
+    assertEquals(101L, state.lastActivityEpochDay)
+
+    // 1-day westward timezone travel (local date goes back to day 100): streak is preserved!
+    assertEquals(2, ProgressEngine.effectiveStreakDays(state, todayEpochDay = 100L))
+    val westwardOutcome = ProgressEngine.recordQuizResult(
+      state = state,
+      chapterId = "ch-1-1",
+      correctCount = 3,
+      totalQuestions = 3,
+      chapterXpReward = 25,
+      todayEpochDay = 100L,
+      maxCombo = 3,
+    )
+    assertEquals(2, westwardOutcome.updatedStreakDays)
+    assertEquals(
+      ProgressEngine.effectiveStreakDays(westwardOutcome.updatedProgress, 100L),
+      westwardOutcome.updatedStreakDays,
+    )
+    // Next calendar day after lastActivityEpochDay (day 102) increments streak cleanly to 3
+    val day102State = ProgressEngine.markChapterRead(westwardOutcome.updatedProgress, "ch-2-1", todayEpochDay = 102L)
+    assertEquals(3, day102State.currentStreakDays)
+    assertEquals(102L, day102State.lastActivityEpochDay)
+
+    // Large backward clock jump (e.g. device was mistakenly set to day 22_000, now fixed to day 20_500)
+    val futureGlitchState = state.copy(lastActivityEpochDay = 22_000L, currentStreakDays = 4, longestStreakDays = 4)
+    assertEquals(0, ProgressEngine.effectiveStreakDays(futureGlitchState, todayEpochDay = 20_500L))
+
+    // Activity on day 20_500 realigns lastActivityEpochDay to 20_500 instead of staying deadlocked at 22_000
+    val realigned = ProgressEngine.markChapterRead(futureGlitchState, "ch-2-1", todayEpochDay = 20_500L)
+    assertEquals(20_500L, realigned.lastActivityEpochDay)
+    assertEquals(1, realigned.currentStreakDays)
+    assertEquals(1, ProgressEngine.effectiveStreakDays(realigned, todayEpochDay = 20_500L))
+    assertEquals(4, realigned.longestStreakDays)
+
+    // Next day (20_501) advances streak normally to 2
+    val recoveredNextDay = ProgressEngine.markChapterRead(realigned, "ch-2-2", todayEpochDay = 20_501L)
+    assertEquals(2, recoveredNextDay.currentStreakDays)
+
+    // Failed 0-XP quiz & mastery check after streak expired report updatedStreakDays == 0 (matching effectiveStreakDays)
+    val expiredDay = 20_510L
+    val failedQuiz = ProgressEngine.recordQuizResult(
+      state = recoveredNextDay,
+      chapterId = "ch-2-2",
+      correctCount = 0,
+      totalQuestions = 3,
+      chapterXpReward = 25,
+      todayEpochDay = expiredDay,
+      maxCombo = 0,
+    )
+    assertEquals(0, failedQuiz.updatedStreakDays)
+    assertEquals(
+      ProgressEngine.effectiveStreakDays(failedQuiz.updatedProgress, expiredDay),
+      failedQuiz.updatedStreakDays,
+    )
+
+    val failedMastery = ProgressEngine.recordMasteryCheckResult(
+      state = recoveredNextDay,
+      module = curriculum.modules[0],
+      correctCount = 0,
+      totalQuestions = 4,
+      curriculum = curriculum,
+      todayEpochDay = expiredDay,
+    )
+    assertEquals(0, failedMastery.updatedStreakDays)
+    assertEquals(
+      ProgressEngine.effectiveStreakDays(failedMastery.updatedProgress, expiredDay),
+      failedMastery.updatedStreakDays,
+    )
+  }
+
+  @Test
+  fun high17_legacyZeroScoreRecord_retakingAndPassingAwardsFirstCompletionAndPassBonusXp() {
+    val curriculum = sampleCurriculum(moduleCount = 1, chaptersPerModule = 1)
+    val chapter = curriculum.modules[0].chapters[0]
+    val day1 = 20_600L
+
+    // Legacy v1.1.0 record where 0/3 was stored in completedQuizChapterIds with no quizBestPercents entry
+    val legacyZero = UserProgress(
+      completedChapterIds = setOf(chapter.id),
+      completedQuizChapterIds = setOf(chapter.id),
+      quizBestScores = mapOf(chapter.id to 0),
+    )
+    assertFalse(ProgressEngine.isChapterMastered(legacyZero, chapter))
+
+    // Retake and score 3/3 (chapterXpReward = 30):
+    // newlyImprovedCorrect=3 (+15) + passBonus (max(10, 30-15) = 15) + perfectBonus (+10) + combo (+5) = 45 XP
+    val retakeOutcome = ProgressEngine.recordQuizResult(
+      state = legacyZero,
+      chapterId = chapter.id,
+      correctCount = 3,
+      totalQuestions = 3,
+      chapterXpReward = 30,
+      todayEpochDay = day1,
+      maxCombo = 3,
+    )
+    assertTrue(retakeOutcome.passed)
+    assertTrue("Legacy 0/3 retake must count as first completion", retakeOutcome.isFirstQuizCompletion)
+    assertEquals(45, retakeOutcome.xpEarned)
+    assertTrue(ProgressEngine.isChapterMastered(retakeOutcome.updatedProgress, chapter))
+
+    // Valid legacy v1.1.0 3/3 record must NOT receive duplicate first-completion or pass bonus XP
+    val legacyPerfect = UserProgress(
+      completedChapterIds = setOf(chapter.id),
+      completedQuizChapterIds = setOf(chapter.id),
+      quizBestScores = mapOf(chapter.id to 3),
+      bestQuizCombo = 3,
+    )
+    val duplicateRetake = ProgressEngine.recordQuizResult(
+      state = legacyPerfect,
+      chapterId = chapter.id,
+      correctCount = 3,
+      totalQuestions = 3,
+      chapterXpReward = 30,
+      todayEpochDay = day1,
+      maxCombo = 3,
+    )
+    assertFalse(duplicateRetake.isFirstQuizCompletion)
+    assertEquals(0, duplicateRetake.xpEarned)
+  }
+
+  @Test
+  fun med18_unitTestOutViaMasteryCheck_yieldsFullUnitProgressAndConsistentOverallFraction() {
+    val curriculum = sampleCurriculum(moduleCount = 2, chaptersPerModule = 4, masteryQuestionsPerModule = 4)
+    val unit1 = curriculum.modules[0]
+    val unit2 = curriculum.modules[1]
+    val day1 = 20_700L
+
+    // Test out of Unit 1 directly without taking individual chapter quizzes
+    val afterUnit1 = ProgressEngine.recordMasteryCheckResult(
+      state = UserProgress(),
+      module = unit1,
+      correctCount = 4,
+      totalQuestions = 4,
+      curriculum = curriculum,
+      todayEpochDay = day1,
+    ).updatedProgress
+
+    val unit1Status = ProgressEngine.unitMasteryStatus(afterUnit1, unit1)
+    assertTrue(unit1Status.isUnitMastered)
+    assertEquals(1f, unit1Status.progressFraction, 0.0001f)
+    // Unit 1 is 5 of 10 total steps across the 2 identical units
+    assertEquals(0.5f, ProgressEngine.overallProgressFraction(afterUnit1, curriculum), 0.0001f)
+
+    // Test out of Unit 2 as well -> overall progress reaches 1.0f
+    val afterBoth = ProgressEngine.recordMasteryCheckResult(
+      state = afterUnit1,
+      module = unit2,
+      correctCount = 4,
+      totalQuestions = 4,
+      curriculum = curriculum,
+      todayEpochDay = day1,
+    ).updatedProgress
+    assertEquals(1f, ProgressEngine.overallProgressFraction(afterBoth, curriculum), 0.0001f)
+  }
+
+  @Test
+  fun med19_nextStepAfterChapter_preventsPrematureMasteryCheckCourseCompleteAndEmptyCrash() {
+    val curriculum = sampleCurriculum(moduleCount = 7, chaptersPerModule = 4, masteryQuestionsPerModule = 4)
+    val day1 = 20_800L
+
+    // 1. User jumps directly to Unit 1 Lesson 4 and passes it while Lesson 1 is still unmastered
+    val onlyLesson4 = ProgressEngine.recordQuizResult(
+      state = UserProgress(),
+      chapterId = "ch-1-4",
+      correctCount = 3,
+      totalQuestions = 3,
+      chapterXpReward = 25,
+      todayEpochDay = day1,
+      maxCombo = 3,
+    ).updatedProgress
+
+    val stepAfterLesson4 = ProgressEngine.nextStepAfterChapter("ch-1-4", onlyLesson4, curriculum)
+    assertTrue(
+      "Must route to earlier unmastered Lesson 1 instead of premature Mastery Check, got $stepAfterLesson4",
+      stepAfterLesson4 is NextStepAfterChapter.NextLesson,
+    )
+    assertEquals("ch-1-1", (stepAfterLesson4 as NextStepAfterChapter.NextLesson).chapter.id)
+
+    // 2. User finishes all of Unit 7 (including Unit 7 Mastery Check) while Unit 1 is still unmastered
+    var onlyUnit7 = UserProgress()
+    curriculum.modules[6].chapters.forEach { ch ->
+      onlyUnit7 = ProgressEngine.recordQuizResult(onlyUnit7, ch.id, 3, 3, 25, day1, 3).updatedProgress
+    }
+    onlyUnit7 = ProgressEngine.recordMasteryCheckResult(onlyUnit7, curriculum.modules[6], 4, 4, curriculum, day1).updatedProgress
+
+    val stepAfterUnit7Last = ProgressEngine.nextStepAfterChapter("ch-7-4", onlyUnit7, curriculum)
+    assertFalse(
+      "Must NOT declare CourseComplete while Unit 1 is unmastered",
+      stepAfterUnit7Last is NextStepAfterChapter.CourseComplete,
+    )
+    assertTrue(stepAfterUnit7Last is NextStepAfterChapter.NextLesson)
+    assertEquals("ch-1-1", (stepAfterUnit7Last as NextStepAfterChapter.NextLesson).chapter.id)
+
+    // 3. Empty curriculum returns null safely via nextStepAfterChapterOrNull
+    val emptyCurriculum = Curriculum(
+      version = "1.0.0",
+      appName = "Marain",
+      tagline = "Test",
+      modules = emptyList(),
+      glossary = emptyList(),
+      labs = emptyList(),
+    )
+    assertNull(ProgressEngine.nextStepAfterChapterOrNull("ch-1-1", UserProgress(), emptyCurriculum))
+  }
+
+  @Test
+  fun med20_dailyGoalMilestone_staysUnlockedOnSubsequentDaysViaBestDailyXp() {
+    val curriculum = sampleCurriculum(moduleCount = 2, chaptersPerModule = 2)
+    val day1 = 20_900L
+
+    // Earn >= 50 XP on day1 (10 read + 40 mastery check = 50 XP)
+    var state = ProgressEngine.markChapterRead(UserProgress(), "ch-1-1", day1)
+    state = ProgressEngine.recordMasteryCheckResult(state, curriculum.modules[0], 3, 4, curriculum, day1).updatedProgress
+    assertEquals(50, ProgressEngine.todayXpEarned(state, day1))
+    assertEquals(50, state.bestDailyXpEarned)
+    assertTrue(ProgressEngine.milestones(state, curriculum, day1).first { it.id == "daily_goal" }.unlocked)
+
+    // Next day (no activity yet): todayXp resets to 0, but daily_goal milestone stays unlocked!
+    assertEquals(0, ProgressEngine.todayXpEarned(state, day1 + 1L))
+    val day2Milestone = ProgressEngine.milestones(state, curriculum, day1 + 1L).first { it.id == "daily_goal" }
+    assertTrue("daily_goal milestone must stay unlocked on day1 + 1L", day2Milestone.unlocked)
+    assertEquals("50/50 XP", day2Milestone.progressLabel)
+
+    // Earning 10 XP on day2 keeps bestDailyXpEarned = 50 and daily_goal unlocked
+    val afterDay2Read = ProgressEngine.markChapterRead(state, "ch-1-2", day1 + 1L)
+    assertEquals(10, ProgressEngine.todayXpEarned(afterDay2Read, day1 + 1L))
+    assertEquals(50, afterDay2Read.bestDailyXpEarned)
+    assertTrue(ProgressEngine.milestones(afterDay2Read, curriculum, day1 + 1L).first { it.id == "daily_goal" }.unlocked)
+  }
+
+  @Test
+  fun low08_low09_low10_alreadyReadNoStreakInflation_dynamicAllMastered_andEdgeGuards() {
+    val curriculum = sampleCurriculum(moduleCount = 2, chaptersPerModule = 2)
+    val day1 = 21_000L
+
+    // LOW-08: markChapterRead on already-read chapter on day1 + 1L must NOT extend streak or touch dailyXpEpochDay
+    val afterDay1Read = ProgressEngine.markChapterRead(UserProgress(), "ch-1-1", day1)
+    assertEquals(1, afterDay1Read.currentStreakDays)
+    val afterDay2ReRead = ProgressEngine.markChapterRead(afterDay1Read, "ch-1-1", day1 + 1L)
+    assertEquals(1, afterDay2ReRead.currentStreakDays)
+    assertEquals(day1, afterDay2ReRead.lastActivityEpochDay)
+    assertEquals(day1, afterDay2ReRead.dailyXpEpochDay)
+    assertEquals(ProgressEngine.READ_CHAPTER_XP, afterDay2ReRead.totalXp)
+
+    // LOW-09: AllMastered subtitle reflects actual achieved tier (A2 on 2-unit curriculum, not hardcoded C2)
+    var twoUnitDone = UserProgress()
+    curriculum.modules.forEach { mod ->
+      twoUnitDone = ProgressEngine.recordMasteryCheckResult(twoUnitDone, mod, 4, 4, curriculum, day1).updatedProgress
+    }
+    val allDoneAction = ProgressEngine.nextLearningAction(twoUnitDone, curriculum) as NextLearningAction.AllMastered
+    assertTrue(
+      "Expected A2 Signal Listener in subtitle for 2-unit curriculum, got: ${allDoneAction.subtitle}",
+      allDoneAction.subtitle.startsWith("A2 Signal Listener"),
+    )
+
+    // LOW-09: Unit without masteryCheck uses lesson-completion requirement phrasing
+    val noCheckCurriculum = curriculum.copy(
+      modules = listOf(curriculum.modules[0].copy(masteryCheck = null)),
+    )
+    val noCheckRank = ProgressEngine.fluencyRank(UserProgress(), noCheckCurriculum)
+    assertFalse(noCheckRank.nextRequirementLabel.contains("Mastery Check"))
+    assertTrue(noCheckRank.nextRequirementLabel.contains("Complete Unit 1 lessons"))
+
+    // LOW-10: totalQuestions <= 0 does not increment quizTotalAnswered with a phantom 1
+    val emptyQuizOutcome = ProgressEngine.recordQuizResult(UserProgress(), "ch-1-1", 0, 0, 25, day1, 0)
+    assertFalse(emptyQuizOutcome.passed)
+    assertEquals(0, emptyQuizOutcome.updatedProgress.quizTotalAnswered)
+    assertEquals(0, emptyQuizOutcome.xpEarned)
+
+    val emptyMasteryOutcome = ProgressEngine.recordMasteryCheckResult(
+      UserProgress(),
+      curriculum.modules[0],
+      0,
+      0,
+      curriculum,
+      day1,
+    )
+    assertFalse(emptyMasteryOutcome.passed)
+    assertEquals(0, emptyMasteryOutcome.updatedProgress.quizTotalAnswered)
+
+    // LOW-10: Failed quiz with streak of 2 correct answers out of 5 does NOT update bestQuizCombo
+    val failedComboOutcome = ProgressEngine.recordQuizResult(
+      state = UserProgress(),
+      chapterId = "ch-1-1",
+      correctCount = 2,
+      totalQuestions = 5,
+      chapterXpReward = 30,
+      todayEpochDay = day1,
+      maxCombo = 2,
+    )
+    assertFalse(failedComboOutcome.passed)
+    assertEquals(0, failedComboOutcome.updatedProgress.bestQuizCombo)
+
+    // LOW-10: Stale glossary IDs not in curriculum.glossary do not inflate phrase_collector milestone
+    val stalePhrasesState = UserProgress(
+      masteredPhraseIds = setOf("removed-term-1", "removed-term-2", "removed-term-3", "removed-term-4", "removed-term-5"),
+    )
+    val phraseMilestone = ProgressEngine.milestones(stalePhrasesState, curriculum, day1).first { it.id == "phrase_collector" }
+    assertFalse(phraseMilestone.unlocked)
+    assertEquals("0/5", phraseMilestone.progressLabel)
+  }
 }

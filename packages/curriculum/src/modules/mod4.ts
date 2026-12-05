@@ -7,7 +7,7 @@ export const MODULE_4: CurriculumModule = {
   subtitle: 'Understand the leap from text-only chatbots to AI agents that read files, use tools, and ship real work safely.',
   icon: 'cpu',
   accentHex: '#8B5CF6',
-  estimatedMinutes: 18,
+  estimatedMinutes: 17,
   recommendedLabId: 'harness-agent',
   chapters: [
     {
@@ -47,7 +47,7 @@ export const MODULE_4: CurriculumModule = {
           body: 'When evaluating any AI tool, look past flashy demos and check four practical harness traits:\n\n1. **Transparency**: Does it show you which files it read and what exact lines it wants to change?\n2. **Permission controls**: Can you scope access tightly and say Yes or No before sensitive reads, edits, or commands run?\n3. **Context hygiene**: Does it help keep long sessions tidy (like `/compact`)?\n4. **Easy undo**: Does it pair smoothly with Git checkpoints so mistakes are easy to inspect and revert?',
           callout: {
             type: 'tip',
-            title: 'Quick phone test: spot the harness layer',
+            title: 'Quick 10-second test: spot the harness layer',
             body: 'Next time an AI tool impresses you by searching docs, running code, or showing diffs, ask yourself: "Which part was the raw LLM predicting text, and which part was the harness executing tools?"'
           }
         }

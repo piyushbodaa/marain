@@ -1,6 +1,8 @@
 import React from 'react';
 
-const INLINE_TOKEN_RE = /(`[^`]+`|\*\*[^*]+\*\*|\*[^*\s](?:[^*]*[^*\s])?\*)/g;
+// Supports inline `code`, **bold** (including bold wrapping inline `code` containing `*` like **`VITE_*`**), and *italic*
+const INLINE_TOKEN_RE =
+  /(`[^`]+`|\*\*(?:`[^`]+`|[^*`]|\*(?!\*))+\*\*|\*[^*\s](?:[^*]*[^*\s])?\*)/g;
 
 /**
  * Safely renders inline Markdown (`code`, **bold**, *italic*) as clean React nodes.
@@ -68,9 +70,47 @@ export const InlineMarkdown: React.FC<{
   return className ? <span className={className}>{parts}</span> : <>{parts}</>;
 };
 
+type MixedChunk =
+  | { kind: 'paragraph'; text: string }
+  | { kind: 'ul'; items: string[] }
+  | { kind: 'ol'; items: Array<{ num: string; text: string }> };
+
+function groupMixedLines(lines: string[]): MixedChunk[] {
+  const chunks: MixedChunk[] = [];
+
+  for (const line of lines) {
+    if (/^[-•*]\s+/.test(line)) {
+      const text = line.replace(/^[-•*]\s+/, '');
+      const last = chunks[chunks.length - 1];
+      if (last && last.kind === 'ul') {
+        last.items.push(text);
+      } else {
+        chunks.push({ kind: 'ul', items: [text] });
+      }
+      continue;
+    }
+
+    const numMatch = line.match(/^(\d+)\.\s+(.*)$/);
+    if (numMatch) {
+      const item = { num: numMatch[1], text: numMatch[2] };
+      const last = chunks[chunks.length - 1];
+      if (last && last.kind === 'ol') {
+        last.items.push(item);
+      } else {
+        chunks.push({ kind: 'ol', items: [item] });
+      }
+      continue;
+    }
+
+    chunks.push({ kind: 'paragraph', text: line });
+  }
+
+  return chunks;
+}
+
 /**
- * Renders multi-paragraph Varsity editorial prose with fenced code blocks,
- * bullet lists, numbered lists, and inline Markdown styling.
+ * Renders multi-paragraph Varsity editorial prose with fenced code blocks
+ * (including red/green `diff` blocks), semantic bullet/numbered lists, and inline Markdown styling.
  */
 export const RichMarkdownBody: React.FC<{
   text: string;
@@ -84,7 +124,42 @@ export const RichMarkdownBody: React.FC<{
 
   segments.forEach((segment, segIdx) => {
     if (segment.startsWith('```') && segment.endsWith('```')) {
-      const inner = segment.slice(3, -3).replace(/^[a-zA-Z0-9_-]*\n/, '').replace(/\n$/, '');
+      const rawInner = segment.slice(3, -3);
+      const langMatch = rawInner.match(/^([a-zA-Z0-9_-]*)\r?\n([\s\S]*)$/);
+      const lang = (langMatch ? langMatch[1] : '').toLowerCase();
+      const inner = (langMatch ? langMatch[2] : rawInner).replace(/\r?\n$/, '');
+
+      if (lang === 'diff') {
+        const diffLines = inner.split(/\r?\n/);
+        blocks.push(
+          <pre
+            key={`diff-${segIdx}`}
+            className="overflow-x-auto rounded-2xl border border-slate-200 bg-slate-900 p-4 font-mono text-xs leading-relaxed text-slate-200 dark:border-slate-700 dark:bg-slate-950"
+          >
+            <code>
+              {diffLines.map((line, lineIdx) => {
+                let lineClass = 'block text-slate-300';
+                if (line.startsWith('+++') || line.startsWith('---')) {
+                  lineClass = 'block font-semibold text-slate-400';
+                } else if (line.startsWith('@@')) {
+                  lineClass = 'block font-semibold text-sky-400';
+                } else if (line.startsWith('+')) {
+                  lineClass = 'block -mx-4 bg-emerald-500/15 px-4 text-emerald-300';
+                } else if (line.startsWith('-')) {
+                  lineClass = 'block -mx-4 bg-rose-500/15 px-4 text-rose-400';
+                }
+                return (
+                  <span key={lineIdx} className={lineClass}>
+                    {line || ' '}
+                  </span>
+                );
+              })}
+            </code>
+          </pre>
+        );
+        return;
+      }
+
       blocks.push(
         <pre
           key={`code-${segIdx}`}
@@ -98,94 +173,65 @@ export const RichMarkdownBody: React.FC<{
 
     const paragraphs = segment
       .trim()
-      .split(/\n{2,}/)
+      .split(/\r?\n{2,}/)
       .map((p) => p.trim())
       .filter(Boolean);
 
     paragraphs.forEach((para, pIdx) => {
-      const lines = para.split('\n').map((l) => l.trim()).filter(Boolean);
-      const allBullets = lines.length > 0 && lines.every((l) => /^[-•*]\s+/.test(l));
-      const allNumbered = lines.length > 0 && lines.every((l) => /^\d+\.\s+/.test(l));
+      const lines = para
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      const hasAnyList = lines.some((l) => /^([-•*]\s+|\d+\.\s+)/.test(l));
 
-      if (allBullets) {
+      if (!hasAnyList) {
         blocks.push(
-          <ul key={`ul-${segIdx}-${pIdx}`} className="space-y-1.5 pl-1">
-            {lines.map((line, lIdx) => (
-              <li key={lIdx} className="flex items-start gap-2.5">
-                <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                <span>
-                  <InlineMarkdown text={line.replace(/^[-•*]\s+/, '')} />
-                </span>
-              </li>
-            ))}
-          </ul>
+          <p key={`p-${segIdx}-${pIdx}`}>
+            <InlineMarkdown text={lines.join(' ')} />
+          </p>
         );
-      } else if (allNumbered) {
-        blocks.push(
-          <ol key={`ol-${segIdx}-${pIdx}`} className="space-y-1.5 pl-1">
-            {lines.map((line, lIdx) => {
-              const numMatch = line.match(/^(\d+)\.\s+(.*)$/);
-              return (
+        return;
+      }
+
+      const chunks = groupMixedLines(lines);
+      chunks.forEach((chunk, cIdx) => {
+        const chunkKey = `chunk-${segIdx}-${pIdx}-${cIdx}`;
+        if (chunk.kind === 'ul') {
+          blocks.push(
+            <ul key={chunkKey} className="space-y-1.5 pl-1">
+              {chunk.items.map((itemText, lIdx) => (
                 <li key={lIdx} className="flex items-start gap-2.5">
-                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                    {numMatch ? numMatch[1] : lIdx + 1}
-                  </span>
+                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
                   <span>
-                    <InlineMarkdown text={numMatch ? numMatch[2] : line} />
+                    <InlineMarkdown text={itemText} />
                   </span>
                 </li>
-              );
-            })}
-          </ol>
-        );
-      } else {
-        // Mixed lines (e.g. a lead-in line followed by bullets/numbered items)
-        const hasEmbeddedList =
-          lines.length > 1 && lines.some((l) => /^([-•*]\s+|\d+\.\s+)/.test(l));
-
-        if (hasEmbeddedList) {
+              ))}
+            </ul>
+          );
+        } else if (chunk.kind === 'ol') {
           blocks.push(
-            <div key={`mix-${segIdx}-${pIdx}`} className="space-y-1.5">
-              {lines.map((line, lIdx) => {
-                if (/^[-•*]\s+/.test(line)) {
-                  return (
-                    <div key={lIdx} className="flex items-start gap-2.5 pl-1">
-                      <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                      <span>
-                        <InlineMarkdown text={line.replace(/^[-•*]\s+/, '')} />
-                      </span>
-                    </div>
-                  );
-                }
-                const numMatch = line.match(/^(\d+)\.\s+(.*)$/);
-                if (numMatch) {
-                  return (
-                    <div key={lIdx} className="flex items-start gap-2.5 pl-1">
-                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                        {numMatch[1]}
-                      </span>
-                      <span>
-                        <InlineMarkdown text={numMatch[2]} />
-                      </span>
-                    </div>
-                  );
-                }
-                return (
-                  <p key={lIdx}>
-                    <InlineMarkdown text={line} />
-                  </p>
-                );
-              })}
-            </div>
+            <ol key={chunkKey} className="space-y-1.5 pl-1">
+              {chunk.items.map((item, lIdx) => (
+                <li key={lIdx} className="flex items-start gap-2.5">
+                  <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-emerald-100 text-[11px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    {item.num}
+                  </span>
+                  <span>
+                    <InlineMarkdown text={item.text} />
+                  </span>
+                </li>
+              ))}
+            </ol>
           );
         } else {
           blocks.push(
-            <p key={`p-${segIdx}-${pIdx}`}>
-              <InlineMarkdown text={lines.join(' ')} />
+            <p key={chunkKey}>
+              <InlineMarkdown text={chunk.text} />
             </p>
           );
         }
-      }
+      });
     });
   });
 

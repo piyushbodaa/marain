@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ArrowRight,
+  Award,
   BookOpen,
   CheckCircle2,
   Circle,
@@ -14,7 +15,7 @@ import {
 import type { CurriculumData } from '../types/curriculum';
 import type { LabDefinition, LabId } from '../labs';
 import type { UserProgress } from '../types/ipc';
-import { getNextRecommendedChapter } from '../data/curriculum';
+import { getLabMetadataById, getNextRecommendedChapter } from '../data/curriculum';
 import { LabIcon, ModuleIcon } from '../utils/moduleIcons';
 import { InlineMarkdown } from '../utils/RichText';
 
@@ -28,6 +29,10 @@ interface HomeDashboardProps {
   onDismissChecklist: () => void;
 }
 
+function stripMarkdownTicks(text: string): string {
+  return text.replace(/`/g, '').replace(/\*\*/g, '');
+}
+
 export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   curriculum,
   labs,
@@ -37,18 +42,31 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   onOpenLab,
   onDismissChecklist,
 }) => {
-  const completedChapterSet = new Set(progress.completedChapters);
-  const completedLabSet = new Set(progress.completedLabs);
-  const totalChapters = curriculum.modules.reduce((acc, m) => acc + m.chapters.length, 0);
+  const validChapterIds = new Set(curriculum.modules.flatMap((m) => m.chapters.map((c) => c.id)));
+  const validLabIds = new Set<string>(labs.map((l) => l.id));
+
+  const completedChapterSet = new Set(
+    progress.completedChapters.filter((id) => validChapterIds.has(id))
+  );
+  const completedLabSet = new Set(progress.completedLabs.filter((id) => validLabIds.has(id)));
+
+  const totalChapters = validChapterIds.size;
+  const totalMasteryChecks = curriculum.modules.filter((m) => Boolean(m.masteryCheck)).length;
+  const passedMasteryChecks = curriculum.modules.filter(
+    (m) => Boolean(progress.completedMasteryChecks[m.id]?.passed)
+  ).length;
+
   const overallChapterPct =
-    totalChapters > 0 ? Math.round((progress.completedChapters.length / totalChapters) * 100) : 0;
+    totalChapters > 0
+      ? Math.min(100, Math.round((completedChapterSet.size / totalChapters) * 100))
+      : 0;
 
   const nextUp = getNextRecommendedChapter(progress.completedChapters, progress.lastChapterId);
   const nextLab = labs.find((l) => !completedLabSet.has(l.id)) ?? labs[0];
 
-  const hasReadChapter = progress.completedChapters.length > 0;
-  const hasPassedQuiz = Object.keys(progress.completedQuizzes).length > 0;
-  const hasDoneAnyLab = progress.completedLabs.length > 0;
+  const hasReadChapter = completedChapterSet.size > 0;
+  const hasPassedQuiz = Object.keys(progress.completedQuizzes).some((id) => validChapterIds.has(id));
+  const hasDoneAnyLab = completedLabSet.size > 0;
   const hasBuiltProject =
     completedLabSet.has('website-builder') || completedLabSet.has('app-builder');
 
@@ -62,7 +80,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
     },
     {
       id: 'quiz',
-      label: 'Finish a quick bite-sized chapter quiz (+XP)',
+      label: 'Pass a quick bite-sized chapter quiz (+XP)',
       done: hasPassedQuiz,
       cta: 'Take a Quiz',
       onClick: () => nextUp && onOpenChapter(nextUp.chapter.id),
@@ -87,7 +105,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
   return (
     <div className="mx-auto max-w-6xl space-y-8 px-6 py-7">
       {/* Hero: Continue Where You Left Off */}
-      <section className="relative overflow-hidden rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-emerald-600 via-teal-600 to-blue-700 p-7 text-white shadow-lg shadow-emerald-950/10 dark:border-emerald-800/50">
+      <section className="relative overflow-hidden rounded-3xl border border-emerald-200/80 bg-gradient-to-br from-[#124532] via-[#1A6247] to-[#1D4ED8] p-7 text-white shadow-lg shadow-emerald-950/10 dark:border-emerald-800/50">
         <div className="pointer-events-none absolute -right-12 -top-12 h-56 w-56 rounded-full bg-white/10 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-16 left-1/3 h-48 w-48 rounded-full bg-amber-300/15 blur-2xl" />
 
@@ -96,8 +114,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <div className="inline-flex items-center gap-2 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold tracking-wide backdrop-blur-sm">
               <Sparkles className="h-3.5 w-3.5 text-amber-300" />
               <span>
-                {progress.completedChapters.length === 0
-                  ? 'Welcome to Zero2AI Studio — Start Here'
+                {completedChapterSet.size === 0
+                  ? 'Welcome to Marain Studio — Start Here'
                   : 'Continue Where You Left Off'}
               </span>
             </div>
@@ -120,7 +138,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                     <Trophy className="h-3.5 w-3.5 text-amber-300" />+{nextUp.chapter.xpReward} XP
                   </span>
                   <span>
-                    Overall path: {progress.completedChapters.length}/{totalChapters} chapters (
+                    Overall path: {completedChapterSet.size}/{totalChapters} chapters (
                     {overallChapterPct}%)
                   </span>
                 </div>
@@ -134,12 +152,10 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 <button
                   type="button"
                   onClick={() => onOpenChapter(nextUp.chapter.id)}
-                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-emerald-800 shadow-sm transition hover:bg-emerald-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-white px-5 py-2.5 text-sm font-bold text-emerald-900 shadow-sm transition hover:bg-emerald-50"
                 >
-                  <Play className="h-4 w-4 fill-emerald-700" />
-                  {progress.completedChapters.length === 0
-                    ? 'Start Chapter 1'
-                    : 'Continue Chapter'}
+                  <Play className="h-4 w-4 fill-emerald-800" />
+                  {completedChapterSet.size === 0 ? 'Start Chapter 1' : 'Continue Chapter'}
                 </button>
               )}
               {nextLab && (
@@ -156,13 +172,13 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
           </div>
 
           {/* Right compact stats pill box */}
-          <div className="grid shrink-0 grid-cols-2 gap-3 sm:w-64">
+          <div className="grid shrink-0 grid-cols-3 gap-2.5 sm:w-80 lg:w-72 lg:grid-cols-2">
             <div className="rounded-2xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-sm">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
                 Chapters
               </p>
               <p className="mt-1 text-2xl font-extrabold">
-                {progress.completedChapters.length}
+                {completedChapterSet.size}
                 <span className="text-sm font-medium text-emerald-100/80">/{totalChapters}</span>
               </p>
             </div>
@@ -171,8 +187,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                 Labs Built
               </p>
               <p className="mt-1 text-2xl font-extrabold">
-                {progress.completedLabs.length}
+                {completedLabSet.size}
                 <span className="text-sm font-medium text-emerald-100/80">/{labs.length}</span>
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/20 bg-white/10 p-3.5 backdrop-blur-sm lg:col-span-2">
+              <div className="flex items-center justify-between gap-2">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-100">
+                  Unit Mastery Checks
+                </p>
+                <Award className="h-4 w-4 text-amber-300" />
+              </div>
+              <p className="mt-1 text-2xl font-extrabold">
+                {passedMasteryChecks}
+                <span className="text-sm font-medium text-emerald-100/80">
+                  /{totalMasteryChecks} units mastered
+                </span>
               </p>
             </div>
           </div>
@@ -199,7 +229,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             <button
               type="button"
               onClick={onDismissChecklist}
-              title="Dismiss checklist"
+              aria-label="Dismiss welcome checklist"
+              title="Dismiss welcome checklist"
               className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
             >
               <X className="h-4 w-4" />
@@ -255,7 +286,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
               Your Zero-to-One AI Path
             </h3>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              7 friendly modules taking you from &ldquo;What is an LLM?&rdquo; to shipping your own website &amp; app.
+              {curriculum.modules.length} friendly modules taking you from &ldquo;What is an LLM?&rdquo; to shipping your own website &amp; app.
             </p>
           </div>
         </div>
@@ -273,6 +304,8 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
             ).length;
             const isModuleComplete =
               mod.chapters.length > 0 && doneInModule === mod.chapters.length;
+            const masteryRecord = progress.completedMasteryChecks[mod.id];
+            const isMastered = Boolean(masteryRecord?.passed);
             const linkedLab = labs.find((l) => l.id === mod.recommendedLabId);
             const firstUnread =
               mod.chapters.find((ch) => !completedChapterSet.has(ch.id)) ?? mod.chapters[0];
@@ -310,6 +343,22 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                         {mod.estimatedMinutes} min
                       </span>
                     )}
+                    {mod.masteryCheck && (
+                      <button
+                        type="button"
+                        onClick={() => onOpenModule(mod.id)}
+                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                          isMastered
+                            ? 'bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300'
+                            : 'bg-slate-100 text-slate-600 hover:bg-amber-50 hover:text-amber-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-amber-950/60 dark:hover:text-amber-300'
+                        }`}
+                      >
+                        <Award className="h-3 w-3" />
+                        {isMastered
+                          ? `Mastered (${masteryRecord.score}/${masteryRecord.total})`
+                          : `Unit Check +${mod.masteryCheck.xpReward} XP`}
+                      </button>
+                    )}
                   </div>
                   <p className="text-sm text-slate-600 dark:text-slate-400">{mod.subtitle}</p>
 
@@ -322,7 +371,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                           key={ch.id}
                           type="button"
                           onClick={() => onOpenChapter(ch.id)}
-                          title={`Chapter ${ch.number}: ${ch.title}`}
+                          title={`Chapter ${ch.number}: ${stripMarkdownTicks(ch.title)}`}
                           className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
                             chDone
                               ? 'border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100 dark:border-emerald-900/70 dark:bg-emerald-950/60 dark:text-emerald-300'
@@ -372,11 +421,11 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         </div>
       </section>
 
-      {/* 6 Try & Build Studios Showcase */}
+      {/* Try & Build Studios Showcase */}
       <section className="space-y-4">
         <div>
           <h3 className="text-xl font-extrabold tracking-tight text-slate-900 dark:text-white">
-            6 Hands-On Try &amp; Build Studios
+            {labs.length} Hands-On Try &amp; Build Studios
           </h3>
           <p className="text-sm text-slate-500 dark:text-slate-400">
             Learn by clicking, experimenting, and exporting real projects directly to your computer.
@@ -386,6 +435,7 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {labs.map((lab) => {
             const isDone = completedLabSet.has(lab.id);
+            const meta = getLabMetadataById(lab.id);
             return (
               <button
                 key={lab.id}
@@ -425,9 +475,17 @@ export const HomeDashboard: React.FC<HomeDashboardProps> = ({
                   </div>
                 </div>
 
-                <div className="mt-4 flex items-center gap-1.5 text-xs font-bold text-blue-600 dark:text-blue-400">
-                  <span>{isDone ? 'Open Studio Again' : 'Launch Studio'}</span>
-                  <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                <div className="mt-4 flex items-center justify-between gap-2 text-xs">
+                  <span className="inline-flex items-center gap-1.5 font-bold text-blue-600 dark:text-blue-400">
+                    <span>{isDone ? 'Open Studio Again' : 'Launch Studio'}</span>
+                    <ArrowRight className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </span>
+                  {meta && (
+                    <span className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-400">
+                      <Clock className="h-3 w-3" />
+                      ~{meta.estimatedMinutes}m
+                    </span>
+                  )}
                 </div>
               </button>
             );

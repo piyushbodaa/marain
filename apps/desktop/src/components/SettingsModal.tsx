@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   CheckCircle2,
   Eye,
@@ -9,19 +9,33 @@ import {
   Loader2,
   Lock,
   RotateCcw,
+  Save,
   Send,
   ShieldCheck,
   Terminal,
+  Trash2,
   X,
   XCircle,
   Zap,
 } from 'lucide-react';
-import type { ApiSettings, EnvironmentInfo, ProviderId } from '../types/ipc';
+import type {
+  ApiKeyStatusMap,
+  ApiSettings,
+  ClearApiKeyResult,
+  EnvironmentInfo,
+  ProviderId,
+  SaveApiKeyResult,
+} from '../types/ipc';
 
 interface SettingsModalProps {
   apiConfig: ApiSettings;
+  apiKeyStatus: ApiKeyStatusMap;
+  totalChapters: number;
+  totalLabs: number;
   asModal?: boolean;
   onSaveConfig: (next: ApiSettings) => void;
+  onSaveApiKey: (provider: ProviderId, apiKey: string) => Promise<SaveApiKeyResult>;
+  onClearApiKey: (provider: ProviderId) => Promise<ClearApiKeyResult>;
   onResetProgress: () => void;
   onClose?: () => void;
 }
@@ -49,7 +63,7 @@ const PROVIDER_META: Record<
     name: 'Anthropic Claude',
     subtitle: 'Great for clear writing & coding',
     defaultModel: 'claude-sonnet-4-20250514',
-    models: ['claude-sonnet-4-20250514', 'claude-3-5-haiku-latest', 'claude-opus-4-20250514'],
+    models: ['claude-sonnet-4-20250514', 'claude-haiku-4-5-20251001', 'claude-opus-4-20250514'],
     keyPlaceholder: 'sk-ant-api03-...',
     needsKey: true,
   },
@@ -71,15 +85,55 @@ const PROVIDER_META: Record<
   },
 };
 
+function validateLocalOllamaUrl(raw: string): { ok: true; normalized: string } | { ok: false; error: string } {
+  const trimmed = raw.trim();
+  if (!trimmed) {
+    return { ok: true, normalized: 'http://localhost:11434' };
+  }
+  let parsed: URL;
+  try {
+    parsed = new URL(trimmed);
+  } catch {
+    return { ok: false, error: 'Enter a valid URL such as http://localhost:11434.' };
+  }
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    return { ok: false, error: 'URL must start with http:// or https://.' };
+  }
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'URL cannot contain embedded credentials.' };
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host !== 'localhost' && host !== '127.0.0.1' && host !== '[::1]' && host !== '::1') {
+    return {
+      ok: false,
+      error: 'Must point to localhost, 127.0.0.1, or [::1] for safety.',
+    };
+  }
+  if (parsed.search || parsed.hash || (parsed.pathname && parsed.pathname !== '/')) {
+    return { ok: false, error: 'Use only scheme, host, and port (e.g. http://localhost:11434).' };
+  }
+  return { ok: true, normalized: parsed.origin };
+}
+
 export const SettingsModal: React.FC<SettingsModalProps> = ({
   apiConfig,
+  apiKeyStatus,
+  totalChapters,
+  totalLabs,
   asModal = false,
   onSaveConfig,
+  onSaveApiKey,
+  onClearApiKey,
   onResetProgress,
   onClose,
 }) => {
   const [draft, setDraft] = useState<ApiSettings>(apiConfig);
+  const [pendingKey, setPendingKey] = useState('');
   const [showKey, setShowKey] = useState(false);
+  const [keyBusy, setKeyBusy] = useState(false);
+  const [keyFeedback, setKeyFeedback] = useState<{ ok: boolean; text: string } | null>(null);
+  const [ollamaUrlError, setOllamaUrlError] = useState<string | null>(null);
+
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<{
     ok: boolean;
@@ -90,43 +144,191 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const [confirmReset, setConfirmReset] = useState(false);
   const [savedNotice, setSavedNotice] = useState(false);
 
-  useEffect(() => {
-    setDraft(apiConfig);
-  }, [apiConfig]);
+  const mountedRef = useRef(true);
+  const requestIdRef = useRef(0);
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const hasDesktopKeychain = Boolean(window.zero2ai?.saveApiKey);
 
   useEffect(() => {
-    let mounted = true;
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+      if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+    };
+  }, []);
+
+  useEffect(() => {
+    setDraft((prev) => ({
+      ...prev,
+      mode: apiConfig.mode,
+      provider: apiConfig.provider,
+      model: apiConfig.model,
+      ollamaUrl: apiConfig.ollamaUrl,
+      apiKey: '',
+    }));
+  }, [apiConfig.mode, apiConfig.provider, apiConfig.model, apiConfig.ollamaUrl]);
+
+  useEffect(() => {
+    if (!asModal || !onClose) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [asModal, onClose]);
+
+  useEffect(() => {
+    let active = true;
     if (window.zero2ai?.getEnvironmentInfo) {
       window.zero2ai
         .getEnvironmentInfo()
         .then((info) => {
-          if (mounted) setEnvInfo(info);
+          if (active) setEnvInfo(info);
         })
         .catch(() => {});
     }
     return () => {
-      mounted = false;
+      active = false;
     };
   }, []);
 
-  const updateDraft = (patch: Partial<ApiSettings>) => {
-    const next = { ...draft, ...patch };
-    setDraft(next);
-    onSaveConfig(next);
+  const flashSaved = useCallback(() => {
     setSavedNotice(true);
-    setTimeout(() => setSavedNotice(false), 1800);
+    if (savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) {
+        setSavedNotice(false);
+      }
+    }, 1800);
+  }, []);
+
+  const commitConfig = useCallback(
+    (next: ApiSettings) => {
+      onSaveConfig({
+        mode: next.mode,
+        provider: next.provider,
+        apiKey: '',
+        model: next.model,
+        ollamaUrl: next.ollamaUrl,
+      });
+      flashSaved();
+    },
+    [onSaveConfig, flashSaved]
+  );
+
+  const updateImmediate = (patch: Partial<ApiSettings>) => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+    const next: ApiSettings = { ...draft, ...patch, apiKey: '' };
+    setDraft(next);
+    commitConfig(next);
+  };
+
+  const updateDebounced = (patch: Partial<ApiSettings>, validToCommit = true) => {
+    const next: ApiSettings = { ...draft, ...patch, apiKey: '' };
+    setDraft(next);
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+    }
+    if (!validToCommit) return;
+    debounceTimerRef.current = setTimeout(() => {
+      if (mountedRef.current) {
+        commitConfig(next);
+      }
+    }, 350);
   };
 
   const handleSelectProvider = (provider: ProviderId) => {
-    const meta = PROVIDER_META[provider];
-    updateDraft({
+    const meta = PROVIDER_META[provider] ?? PROVIDER_META.gemini;
+    // Always clear pending key and test state so keys never leak across providers
+    setPendingKey('');
+    setShowKey(false);
+    setKeyFeedback(null);
+    setOllamaUrlError(null);
+    setTestResult(null);
+    updateImmediate({
       provider,
       model: meta.defaultModel,
     });
-    setTestResult(null);
+  };
+
+  const handleSaveKey = async () => {
+    const trimmed = pendingKey.trim();
+    if (!trimmed) {
+      setKeyFeedback({ ok: false, text: 'Paste an API key first before saving.' });
+      return;
+    }
+    setKeyBusy(true);
+    setKeyFeedback(null);
+    try {
+      const res = await onSaveApiKey(draft.provider, trimmed);
+      if (!mountedRef.current) return;
+      if (res.ok) {
+        setPendingKey('');
+        setShowKey(false);
+        setKeyFeedback({
+          ok: true,
+          text: res.encrypted
+            ? `Encrypted key saved for ${currentProvider.name} (••••${res.last4 || ''}).`
+            : `Key stored in session memory for ${currentProvider.name} (••••${res.last4 || ''}).`,
+        });
+        flashSaved();
+      } else {
+        setKeyFeedback({ ok: false, text: res.error || 'Could not save API key.' });
+      }
+    } catch (err: unknown) {
+      if (mountedRef.current) {
+        setKeyFeedback({
+          ok: false,
+          text: err instanceof Error ? err.message : 'Unexpected error saving key.',
+        });
+      }
+    } finally {
+      if (mountedRef.current) setKeyBusy(false);
+    }
+  };
+
+  const handleClearKey = async () => {
+    setKeyBusy(true);
+    setKeyFeedback(null);
+    try {
+      await onClearApiKey(draft.provider);
+      if (!mountedRef.current) return;
+      setPendingKey('');
+      setShowKey(false);
+      setKeyFeedback({ ok: true, text: `Cleared saved key for ${currentProvider.name}.` });
+    } finally {
+      if (mountedRef.current) setKeyBusy(false);
+    }
+  };
+
+  const handleOllamaUrlChange = (val: string) => {
+    const check = validateLocalOllamaUrl(val);
+    setOllamaUrlError(check.ok ? null : check.error);
+    updateDebounced({ ollamaUrl: val }, check.ok);
   };
 
   const handleTestConnection = async () => {
+    if (draft.provider === 'ollama') {
+      const urlCheck = validateLocalOllamaUrl(draft.ollamaUrl);
+      if (!urlCheck.ok) {
+        setOllamaUrlError(urlCheck.error);
+        setTestResult({ ok: false, message: urlCheck.error });
+        return;
+      }
+    }
+
+    const reqId = ++requestIdRef.current;
     setTesting(true);
     setTestResult(null);
 
@@ -135,7 +337,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       setTestResult({
         ok: false,
         message:
-          'Direct provider calls require the Zero2AI Studio desktop app (to avoid browser CORS blocks). Practice Mode works right here in web preview!',
+          'Direct cloud provider calls require the Marain Studio Desktop App (to keep keys encrypted and avoid browser CORS blocks). Practice Mode works right here in browser preview!',
       });
       return;
     }
@@ -143,12 +345,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     try {
       const res = await window.zero2ai.testProviderCall({
         provider: draft.provider,
-        apiKey: draft.provider === 'ollama' ? undefined : draft.apiKey,
-        baseUrl: draft.provider === 'ollama' ? draft.ollamaUrl : undefined,
-        model: draft.model,
+        // Only send unsaved draft key if user typed one; otherwise main process injects decrypted safeStorage key
+        apiKey: draft.provider === 'ollama' ? undefined : pendingKey.trim() || undefined,
+        baseUrl: draft.provider === 'ollama' ? draft.ollamaUrl.trim() : undefined,
+        model: draft.model.trim(),
         systemPrompt: 'Reply in one short, friendly sentence.',
         prompt: 'Say hello to a brand new AI learner!',
       });
+
+      if (!mountedRef.current || requestIdRef.current !== reqId) {
+        return;
+      }
 
       if (res.ok) {
         const parts: string[] = [];
@@ -166,17 +373,23 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           message: res.error || 'Connection test failed.',
         });
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      if (!mountedRef.current || requestIdRef.current !== reqId) {
+        return;
+      }
       setTestResult({
         ok: false,
-        message: err?.message || 'Unexpected error testing connection.',
+        message: err instanceof Error ? err.message : 'Unexpected error testing connection.',
       });
     } finally {
-      setTesting(false);
+      if (mountedRef.current && requestIdRef.current === reqId) {
+        setTesting(false);
+      }
     }
   };
 
-  const currentProvider = PROVIDER_META[draft.provider];
+  const currentProvider = PROVIDER_META[draft.provider] ?? PROVIDER_META.gemini;
+  const activeKeyInfo = apiKeyStatus[draft.provider] ?? { hasKey: false };
 
   const content = (
     <div className="space-y-6">
@@ -184,7 +397,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex items-center gap-2">
-            <h2 className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white">
+            <h2
+              id="settings-modal-title"
+              className="text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white"
+            >
               API &amp; Learning Mode
             </h2>
             {savedNotice && (
@@ -214,7 +430,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="grid gap-4 md:grid-cols-2">
         <button
           type="button"
-          onClick={() => updateDraft({ mode: 'practice' })}
+          onClick={() => updateImmediate({ mode: 'practice' })}
           className={`flex flex-col rounded-2xl border p-5 text-left transition ${
             draft.mode === 'practice'
               ? 'border-emerald-500 bg-emerald-50/70 ring-2 ring-emerald-500/20 dark:border-emerald-500 dark:bg-emerald-950/40'
@@ -233,13 +449,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             Practice Mode (100% Free)
           </h3>
           <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">
-            No API key, no credit card, and zero billing risk. All 28 chapters, quizzes, and all 6 hands-on studios work out of the box with smart simulations and real local project exports.
+            No API key, no credit card, and zero billing risk. All {totalChapters} chapters, quizzes, and all {totalLabs} hands-on studios work out of the box with smart simulations and real local project exports.
           </p>
         </button>
 
         <button
           type="button"
-          onClick={() => updateDraft({ mode: 'byok' })}
+          onClick={() => updateImmediate({ mode: 'byok' })}
           className={`flex flex-col rounded-2xl border p-5 text-left transition ${
             draft.mode === 'byok'
               ? 'border-violet-500 bg-violet-50/70 ring-2 ring-violet-500/20 dark:border-violet-500 dark:bg-violet-950/40'
@@ -267,9 +483,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
       <div className="flex items-start gap-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/50 p-4 text-xs leading-relaxed text-emerald-950 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-100">
         <Lock className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
         <div>
-          <p className="font-bold">Privacy promise: Keys stay strictly on your computer</p>
+          <p className="font-bold">Privacy promise: Keys stay encrypted strictly on your device</p>
           <p className="mt-0.5 opacity-90">
-            Zero2AI Studio has no cloud backend and never collects or transmits your API keys. When Real AI Mode is enabled, this desktop app sends requests directly from your machine to the provider you choose.
+            Marain Studio has no cloud backend and never collects or transmits your API keys. In the Desktop App, keys are encrypted per provider with your operating system&apos;s secure keychain and never written to plain-text files or browser storage.
           </p>
         </div>
       </div>
@@ -293,6 +509,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           {(Object.keys(PROVIDER_META) as ProviderId[]).map((pid) => {
             const p = PROVIDER_META[pid];
             const active = draft.provider === pid;
+            const hasProviderKey = p.needsKey && Boolean(apiKeyStatus[pid]?.hasKey);
             return (
               <button
                 key={pid}
@@ -304,7 +521,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                     : 'border-slate-200 bg-[#FAFAF7] hover:border-slate-300 dark:border-slate-700 dark:bg-slate-950/60'
                 }`}
               >
-                <p className="text-xs font-bold text-slate-900 dark:text-white">{p.name}</p>
+                <div className="flex items-center justify-between gap-1.5">
+                  <p className="text-xs font-bold text-slate-900 dark:text-white">{p.name}</p>
+                  {hasProviderKey && (
+                    <span
+                      title="Key saved for this provider"
+                      className="h-2 w-2 shrink-0 rounded-full bg-emerald-500"
+                    />
+                  )}
+                </div>
                 <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
                   {p.subtitle}
                 </p>
@@ -317,15 +542,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="mt-5 grid gap-4 md:grid-cols-2">
           {currentProvider.needsKey ? (
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                {currentProvider.name} API Key
-              </label>
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="settings-api-key"
+                  className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+                >
+                  {currentProvider.name} API Key
+                </label>
+                {activeKeyInfo.hasKey ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
+                    <Lock className="h-2.5 w-2.5" />
+                    {activeKeyInfo.encrypted ? 'Encrypted' : 'Session'} &bull;&bull;&bull;&bull;
+                    {activeKeyInfo.last4 || '****'}
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-semibold text-slate-400">Not saved yet</span>
+                )}
+              </div>
+
               <div className="relative mt-1.5">
                 <input
+                  id="settings-api-key"
                   type={showKey ? 'text' : 'password'}
-                  value={draft.apiKey}
-                  onChange={(e) => updateDraft({ apiKey: e.target.value })}
-                  placeholder={currentProvider.keyPlaceholder}
+                  value={pendingKey}
+                  onChange={(e) => {
+                    setPendingKey(e.target.value);
+                    setKeyFeedback(null);
+                  }}
+                  placeholder={
+                    activeKeyInfo.hasKey
+                      ? `Paste a new key to replace ••••${activeKeyInfo.last4 || ''}`
+                      : currentProvider.keyPlaceholder
+                  }
                   autoComplete="off"
                   className="w-full rounded-xl border border-slate-200 bg-[#FAFAF7] py-2.5 pl-3 pr-10 font-mono text-xs text-slate-900 outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
                 />
@@ -338,36 +586,91 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                   {showKey ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
                 </button>
               </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={keyBusy || !pendingKey.trim()}
+                  onClick={handleSaveKey}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-violet-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-45"
+                >
+                  <Save className="h-3.5 w-3.5" />
+                  {hasDesktopKeychain ? 'Save Encrypted Key' : 'Save for Session'}
+                </button>
+                {activeKeyInfo.hasKey && (
+                  <button
+                    type="button"
+                    disabled={keyBusy}
+                    onClick={handleClearKey}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Clear Key
+                  </button>
+                )}
+              </div>
+
+              {keyFeedback && (
+                <p
+                  className={`mt-1.5 text-[11px] font-medium ${
+                    keyFeedback.ok
+                      ? 'text-emerald-700 dark:text-emerald-400'
+                      : 'text-rose-600 dark:text-rose-400'
+                  }`}
+                >
+                  {keyFeedback.text}
+                </p>
+              )}
+
               <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
                 Tip: Always set a $5 monthly spending cap in your provider dashboard!
               </p>
             </div>
           ) : (
             <div>
-              <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+              <label
+                htmlFor="settings-ollama-url"
+                className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+              >
                 Local Ollama URL
               </label>
               <input
+                id="settings-ollama-url"
                 type="text"
                 value={draft.ollamaUrl}
-                onChange={(e) => updateDraft({ ollamaUrl: e.target.value })}
+                onChange={(e) => handleOllamaUrlChange(e.target.value)}
                 placeholder="http://localhost:11434"
-                className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#FAFAF7] px-3 py-2.5 font-mono text-xs text-slate-900 outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+                aria-invalid={Boolean(ollamaUrlError)}
+                className={`mt-1.5 w-full rounded-xl border bg-[#FAFAF7] px-3 py-2.5 font-mono text-xs text-slate-900 outline-none focus:bg-white dark:bg-slate-950 dark:text-white ${
+                  ollamaUrlError
+                    ? 'border-rose-400 focus:border-rose-500 dark:border-rose-600'
+                    : 'border-slate-200 focus:border-violet-500 dark:border-slate-700'
+                }`}
               />
-              <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                No API key required — runs completely locally on your PC.
-              </p>
+              {ollamaUrlError ? (
+                <p className="mt-1 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                  {ollamaUrlError}
+                </p>
+              ) : (
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  No API key required — runs locally at http://localhost:11434 or http://127.0.0.1:11434.
+                </p>
+              )}
             </div>
           )}
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+            <label
+              htmlFor="settings-model-name"
+              className="block text-xs font-bold text-slate-700 dark:text-slate-300"
+            >
               Model Name
             </label>
             <input
+              id="settings-model-name"
               type="text"
               value={draft.model}
-              onChange={(e) => updateDraft({ model: e.target.value })}
+              onChange={(e) => updateDebounced({ model: e.target.value })}
               className="mt-1.5 w-full rounded-xl border border-slate-200 bg-[#FAFAF7] px-3 py-2.5 font-mono text-xs text-slate-900 outline-none focus:border-violet-500 focus:bg-white dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             />
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -375,7 +678,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
                 <button
                   key={m}
                   type="button"
-                  onClick={() => updateDraft({ model: m })}
+                  onClick={() => updateImmediate({ model: m })}
                   className={`rounded-md px-2 py-0.5 font-mono text-[10px] font-semibold transition ${
                     draft.model === m
                       ? 'bg-violet-600 text-white'
@@ -393,7 +696,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
         <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-slate-100 pt-4 dark:border-slate-800">
           <button
             type="button"
-            disabled={testing}
+            disabled={testing || Boolean(draft.provider === 'ollama' && ollamaUrlError)}
             onClick={handleTestConnection}
             className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2 text-xs font-bold text-white transition hover:bg-slate-800 disabled:opacity-50 dark:bg-violet-600 dark:hover:bg-violet-500"
           >
@@ -473,7 +776,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
           </div>
         ) : (
           <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">
-            Running in browser preview mode. Exported projects will download cleanly as files; install the Linux Desktop App for direct disk exports &amp; safe terminal execution.
+            Running in browser preview mode. Exported projects will download cleanly as files; install the Desktop App for direct disk exports, encrypted key storage, &amp; safe terminal execution.
           </p>
         )}
       </section>
@@ -485,7 +788,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             Reset Learning Progress
           </p>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-            Clears completed chapters, quiz scores, XP, and lab badges (keeps your theme).
+            Clears completed chapters, quiz scores, mastery checks, XP, and lab badges (keeps your theme &amp; saved keys).
           </p>
         </div>
         {!confirmReset ? (
@@ -525,6 +828,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   if (asModal) {
     return (
       <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="settings-modal-title"
         className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm"
         onClick={onClose}
       >

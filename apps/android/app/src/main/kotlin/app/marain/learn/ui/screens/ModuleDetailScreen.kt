@@ -9,12 +9,19 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -40,10 +47,12 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -76,9 +85,11 @@ fun ModuleDetailScreen(
 ) {
   val marain = LocalMarainColors.current
   val palette = editorialUnitPalette(module.number, isDark = marain.isDark)
-  val orderedChapters = module.chapters.sortedBy { it.number }
-  val unitStatus = ProgressEngine.unitMasteryStatus(progress, module)
-  val nextLessonInUnit = orderedChapters.firstOrNull { !ProgressEngine.isChapterMastered(progress, it) }
+  val orderedChapters = remember(module) { module.chapters.sortedBy { it.number } }
+  val unitStatus = remember(progress, module) { ProgressEngine.unitMasteryStatus(progress, module) }
+  val nextLessonInUnit = remember(orderedChapters, progress) {
+    orderedChapters.firstOrNull { !ProgressEngine.isChapterMastered(progress, it) }
+  }
   val masteryCheck = module.masteryCheck?.takeIf { it.questions.isNotEmpty() }
 
   Scaffold(
@@ -87,6 +98,9 @@ fun ModuleDetailScreen(
     topBar = {
       Column {
         TopAppBar(
+          windowInsets = TopAppBarDefaults.windowInsets.union(
+            WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal),
+          ),
           title = {
             Text(
               text = "Unit ${module.number} Guidebook",
@@ -116,7 +130,8 @@ fun ModuleDetailScreen(
     LazyColumn(
       modifier = Modifier
         .fillMaxSize()
-        .padding(innerPadding),
+        .padding(innerPadding)
+        .windowInsetsPadding(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal)),
       contentPadding = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
       verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
@@ -148,7 +163,11 @@ fun ModuleDetailScreen(
             )
 
             Text(
-              text = rememberMarkdown(module.title, codeColor = palette.onFill),
+              text = rememberMarkdown(
+                module.title,
+                codeColor = palette.onFill,
+                codeBackground = Color.Black.copy(alpha = 0.22f),
+              ),
               fontFamily = LoraFontFamily,
               fontWeight = FontWeight.Bold,
               fontSize = 24.sp,
@@ -158,7 +177,11 @@ fun ModuleDetailScreen(
             )
 
             Text(
-              text = rememberMarkdown(module.subtitle, codeColor = palette.onFill),
+              text = rememberMarkdown(
+                module.subtitle,
+                codeColor = palette.onFill,
+                codeBackground = Color.Black.copy(alpha = 0.22f),
+              ),
               style = MaterialTheme.typography.bodyMedium,
               color = palette.onFillMuted,
             )
@@ -169,12 +192,15 @@ fun ModuleDetailScreen(
               Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
               ) {
                 Text(
                   text = if (unitStatus.isUnitMastered) "Unit mastered" else "Unit progress",
                   style = MaterialTheme.typography.bodySmall,
                   color = palette.onFillMuted,
+                  modifier = Modifier.weight(1f),
                 )
+                Spacer(modifier = Modifier.width(8.dp))
                 val statusLabel = when {
                   unitStatus.isUnitMastered && unitStatus.masteryBestPercent != null -> {
                     "Check passed · ${unitStatus.masteryBestPercent}%"
@@ -203,6 +229,11 @@ fun ModuleDetailScreen(
       item(key = "unit_direct_cta") {
         when {
           nextLessonInUnit != null -> {
+            val ctaLabel = if (unitStatus.masteredLessonsCount == 0) {
+              "Start Lesson ${nextLessonInUnit.number}: ${nextLessonInUnit.title}"
+            } else {
+              "Continue Lesson ${nextLessonInUnit.number}: ${nextLessonInUnit.title}"
+            }
             TactileButton(
               onClick = { onOpenChapter(nextLessonInUnit.id) },
               fillColor = palette.fill,
@@ -217,11 +248,11 @@ fun ModuleDetailScreen(
               )
               Spacer(modifier = Modifier.width(6.dp))
               Text(
-                text = if (unitStatus.masteredLessonsCount == 0) {
-                  "Start Lesson ${nextLessonInUnit.number}: ${nextLessonInUnit.title}"
-                } else {
-                  "Continue Lesson ${nextLessonInUnit.number}: ${nextLessonInUnit.title}"
-                },
+                text = rememberMarkdown(
+                  ctaLabel,
+                  codeColor = palette.onFill,
+                  codeBackground = Color.Black.copy(alpha = 0.22f),
+                ),
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
@@ -338,7 +369,7 @@ private fun UnitMasteryCheckCard(
     modifier = Modifier
       .fillMaxWidth()
       .clip(RoundedCornerShape(14.dp))
-      .clickable(onClick = onStartMasteryCheck),
+      .clickable(role = Role.Button, onClick = onStartMasteryCheck),
     shape = RoundedCornerShape(14.dp),
     color = MaterialTheme.colorScheme.surface,
     border = BorderStroke(
@@ -421,7 +452,7 @@ private fun UnitMasteryCheckCard(
 
       Icon(
         imageVector = Icons.AutoMirrored.Rounded.ArrowForward,
-        contentDescription = "Start mastery check",
+        contentDescription = null,
         tint = if (unitStatus.isMasteryCheckReady) palette.accent else marain.inkMuted,
         modifier = Modifier.size(18.dp),
       )
@@ -446,15 +477,15 @@ private fun GuidebookLessonRow(
   Row(
     modifier = Modifier
       .fillMaxWidth()
-      .clickable(onClick = onOpen)
-      .padding(horizontal = 16.dp, vertical = 15.dp),
-    horizontalArrangement = Arrangement.spacedBy(13.dp),
+      .clickable(role = Role.Button, onClick = onOpen)
+      .padding(start = 16.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
+    horizontalArrangement = Arrangement.spacedBy(12.dp),
     verticalAlignment = Alignment.Top,
   ) {
     Box(
       modifier = Modifier
-        .padding(top = 2.dp)
-        .size(32.dp)
+        .padding(top = 4.dp)
+        .defaultMinSize(minWidth = 32.dp, minHeight = 32.dp)
         .clip(CircleShape)
         .background(
           when {
@@ -463,7 +494,8 @@ private fun GuidebookLessonRow(
             isRead -> palette.fill
             else -> MaterialTheme.colorScheme.surfaceVariant
           },
-        ),
+        )
+        .padding(horizontal = 6.dp, vertical = 4.dp),
       contentAlignment = Alignment.Center,
     ) {
       when {
@@ -495,7 +527,9 @@ private fun GuidebookLessonRow(
     }
 
     Column(
-      modifier = Modifier.weight(1f),
+      modifier = Modifier
+        .weight(1f)
+        .padding(vertical = 3.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
       Text(
@@ -528,10 +562,7 @@ private fun GuidebookLessonRow(
       )
     }
 
-    IconButton(
-      onClick = onToggleBookmark,
-      modifier = Modifier.size(32.dp),
-    ) {
+    IconButton(onClick = onToggleBookmark) {
       Icon(
         imageVector = if (isBookmarked) Icons.Rounded.Bookmark else Icons.Rounded.BookmarkBorder,
         contentDescription = if (isBookmarked) "Remove bookmark" else "Bookmark lesson",

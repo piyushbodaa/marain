@@ -1,3 +1,4 @@
+import org.gradle.api.GradleException
 import java.io.FileInputStream
 import java.util.Properties
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
@@ -14,6 +15,40 @@ val keystoreProperties = Properties().apply {
     FileInputStream(keystorePropertiesFile).use { load(it) }
   }
 }
+val releaseStoreFilePath = keystoreProperties.getProperty("storeFile")?.trim().orEmpty()
+val releaseStorePassword = keystoreProperties.getProperty("storePassword")?.trim().orEmpty()
+val releaseKeyAlias = keystoreProperties.getProperty("keyAlias")?.trim().orEmpty()
+val releaseKeyPassword = keystoreProperties.getProperty("keyPassword")?.trim().orEmpty()
+val releaseStoreFile = if (releaseStoreFilePath.isNotEmpty()) rootProject.file(releaseStoreFilePath) else null
+val hasCompleteReleaseSigning =
+  keystorePropertiesFile.exists() &&
+    releaseStoreFile != null &&
+    releaseStoreFile.isFile &&
+    releaseStorePassword.isNotEmpty() &&
+    releaseKeyAlias.isNotEmpty() &&
+    releaseKeyPassword.isNotEmpty()
+val allowUnsignedRelease = (findProperty("allowUnsignedRelease") as? String)?.toBoolean() == true
+
+gradle.taskGraph.whenReady {
+  val releasePackagingTasks = setOf("bundleRelease", "assembleRelease", "packageRelease", "signReleaseBundle")
+  val isReleasePackagingRequested = allTasks.any { task ->
+    task.project == project && task.name in releasePackagingTasks
+  }
+  if (isReleasePackagingRequested && !hasCompleteReleaseSigning && !allowUnsignedRelease) {
+    val reasons = buildList {
+      if (!keystorePropertiesFile.exists()) add("keystore.properties not found at ${keystorePropertiesFile.path}")
+      if (releaseStoreFilePath.isEmpty()) add("missing storeFile")
+      else if (releaseStoreFile == null || !releaseStoreFile.isFile) add("keystore file not found at ${releaseStoreFile?.path}")
+      if (releaseStorePassword.isEmpty()) add("missing storePassword")
+      if (releaseKeyAlias.isEmpty()) add("missing keyAlias")
+      if (releaseKeyPassword.isEmpty()) add("missing keyPassword")
+    }
+    throw GradleException(
+      "Release signing configuration is incomplete (${reasons.joinToString("; ")}). " +
+        "Configure apps/android/keystore.properties or pass -PallowUnsignedRelease=true for unsigned local builds.",
+    )
+  }
+}
 
 android {
   namespace = "app.marain.learn"
@@ -23,20 +58,19 @@ android {
     applicationId = "app.marain.learn"
     minSdk = 26
     targetSdk = 36
-    versionCode = 5
-    versionName = "1.2.1"
+    versionCode = 6
+    versionName = "1.2.2"
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
 
   signingConfigs {
     create("release") {
-      val storeFilePath = keystoreProperties.getProperty("storeFile")
-      if (!storeFilePath.isNullOrBlank()) {
-        storeFile = rootProject.file(storeFilePath)
-        storePassword = keystoreProperties.getProperty("storePassword")
-        keyAlias = keystoreProperties.getProperty("keyAlias")
-        keyPassword = keystoreProperties.getProperty("keyPassword")
-        enableV1Signing = true
+      if (hasCompleteReleaseSigning) {
+        storeFile = releaseStoreFile
+        storePassword = releaseStorePassword
+        keyAlias = releaseKeyAlias
+        keyPassword = releaseKeyPassword
+        enableV1Signing = false
         enableV2Signing = true
       }
     }
@@ -47,7 +81,7 @@ android {
       isMinifyEnabled = true
       isShrinkResources = true
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-      if (keystorePropertiesFile.exists()) {
+      if (hasCompleteReleaseSigning) {
         signingConfig = signingConfigs.getByName("release")
       }
     }
@@ -73,7 +107,7 @@ android {
 
   testOptions {
     unitTests {
-      isReturnDefaultValues = true
+      isReturnDefaultValues = false
     }
   }
 
@@ -118,7 +152,6 @@ dependencies {
 
   // Local JVM unit tests
   testImplementation(libs.junit)
-  testImplementation(libs.kotlinx.coroutines.test)
 
   // Instrumented tests
   androidTestImplementation(libs.androidx.compose.ui.test.junit4)
