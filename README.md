@@ -4,7 +4,7 @@
 
 Go from *"What even is an LLM?"* to understanding tokens, context windows, AI credits, API keys, harnesses, MCP, terminal AI, and **building and shipping your first real Website and App with AI** (CEFR A0 → C2).
 
-- **Website:** [https://marain.fun](https://marain.fun) *(Android currently in internal testing)*
+- [**Start learning in your browser**](https://marain.fun) · Free, no account or download required
 - **Privacy Policy:** [https://marain.fun/privacy](https://marain.fun/privacy)
 - **Repository:** [https://github.com/piyushbodaa/marain](https://github.com/piyushbodaa/marain) (MIT License)
 
@@ -16,7 +16,7 @@ Go from *"What even is an LLM?"* to understanding tokens, context windows, AI cr
 .
 ├── packages/curriculum/   # Single source of truth: 7 units, 28 chapters, 84 drills, 7 Unit Mastery Checks, 50 Phrasebook terms
 ├── apps/android/          # Marain Android App (app.marain.learn) — Kotlin + Jetpack Compose + Material 3 (100% offline)
-├── apps/marain-web/       # Official public website & Privacy Policy deployed to https://marain.fun
+├── apps/marain-web/       # Offline-capable browser course and privacy policy at https://marain.fun
 └── apps/desktop/          # Marain Studio — Desktop Companion (Electron + React + TS + Vite + Tailwind) with 6 hands-on labs
 ```
 
@@ -64,13 +64,21 @@ See [apps/android/PLAY_CONSOLE_UPLOAD.md](apps/android/PLAY_CONSOLE_UPLOAD.md) f
 
 ---
 
-## 2. Official Website (`apps/marain-web/`)
+## 2. Web app (`apps/marain-web/`)
 
-Static site auto-deployed on Vercel from `main` to **[https://marain.fun](https://marain.fun)** with self-hosted fonts and strict HTTP security headers:
+Open [Marain](https://marain.fun) to study all seven units in a phone or desktop browser. The web app includes the lesson reader, practice drills, unit mastery checks, [phrasebook](https://marain.fun/#phrasebook), [flashcards](https://marain.fun/#flashcards), bookmarks, and fluency milestones. The same scoring rules apply on Android and the web.
 
-- `/` (`index.html`) — Public Marain landing page (no test APKs published)
-- `/privacy` (`privacy.html`) — Public Privacy Policy aligned with the in-app offline Privacy Policy
-- Legacy routes `/marain`, `/marain/index.html`, `/marain/privacy`, and `/marain/privacy.html` permanently redirect (`301`) to `/` and `/privacy`.
+Progress stays in local storage in the current browser profile. Android and other devices keep separate records. Once the app reports “Available offline”, the service worker has cached the course, illustrations, fonts and [privacy policy](https://marain.fun/privacy). Clearing site data resets both progress and the offline cache.
+
+From the repository root with Node.js 22.18 or newer, run the following commands.
+
+```bash
+npm run dev:web       # Build and serve at http://127.0.0.1:44172
+npm run test:web      # Compare content with Android and test scoring, progression and rendering
+npm run build:web     # Build static output in apps/marain-web/dist
+```
+
+The build reads `packages/curriculum/dist/curriculum.json` and generates an offline cache version from the deployed files. Close all tabs to activate a newly installed version. Vercel deploys `main` from `apps/marain-web` with access to files outside the root directory. Legacy `/marain` and `/marain/privacy` links still redirect to `/` and `/privacy`.
 
 ---
 

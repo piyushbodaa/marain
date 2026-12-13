@@ -1,0 +1,12 @@
+{
+  "name": "Marain — Learn the language of AI",
+  "short_name": "Marain",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fafaf6",
+  "theme_color": "#fafaf6",
+  "icons": [
+    { "src": "/art/icon-192.png", "type": "image/png", "sizes": "192x192" },
+    { "src": "/art/icon-512.png", "type": "image/png", "sizes": "512x512" }
+  ]
+}

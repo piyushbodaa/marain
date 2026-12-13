@@ -1,0 +1,10 @@
+{
+  "name": "@marain/web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node serve.mjs",
+    "test": "node build.mjs && node --test test/*.test.mjs"
+  }
+}

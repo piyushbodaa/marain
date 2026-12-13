@@ -13,6 +13,9 @@
     "dev:desktop:web": "npm --prefix apps/desktop run dev:web",
     "build:desktop": "npm --prefix apps/desktop run build",
     "package:linux": "npm --prefix apps/desktop run package:linux",
-    "typecheck:desktop": "npm --prefix apps/desktop run typecheck"
+    "typecheck:desktop": "npm --prefix apps/desktop run typecheck",
+    "build:web": "npm --prefix apps/marain-web run build",
+    "test:web": "npm --prefix apps/marain-web test",
+    "dev:web": "npm --prefix apps/marain-web run dev"
   }
 }

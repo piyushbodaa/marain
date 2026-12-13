@@ -1,0 +1,41 @@
+const paths = {
+  path: '<path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/>',
+  book: '<path d="M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 5v15"/>',
+  saved: '<path d="M5 4.5A2 2 0 0 1 7 2.5h10a2 2 0 0 1 2 2v16.8l-7-4.8-7 4.8z"/>',
+  progress: '<path d="M4 20v-7h3v7zm6.5 0V9h3v11zm6.5 0V4h3v16z"/>',
+  settings: '<path d="m9.4 4.5.5-2.1h4.2l.5 2.1 2.2 1.3 2.2-.6 2.1 3.6-1.6 1.7v3l1.6 1.7-2.1 3.6-2.2-.6-2.2 1.3-.5 2.1H9.9l-.5-2.1-2.2-1.3-2.2.6-2.1-3.6 1.6-1.7v-3L2.9 8.8 5 5.2l2.2.6z"/><circle cx="12" cy="12" r="3.4"/>',
+  fire: '<path stroke="#ed6619" fill="#ff792f" d="M9 3c6 3 6 6 6 8 2-1 2-3 2-4 3 3 4 7 2 11a8 8 0 0 1-14-1c-2-6 5-9 4-14Z"/><path fill="#ffcf57" stroke="none" d="M12 12c-.1 2.5-4 4-3.1 7a3.4 3.4 0 0 0 6.5 0q.9-3-3.4-7"/>',
+  bolt: '<path fill="#ffbf35" stroke="#e4990d" stroke-width="1.4" d="m14.8 1.5-11 12h7.1l-1.7 9 11-12.6h-7z"/>',
+  arrow: '<path d="M4 12h16m-7-7 7 7-7 7"/>',
+  back: '<path d="M20 12H4m7-7-7 7 7 7"/>',
+  down: '<path d="m6 9 6 6 6-6"/>',
+  right: '<path d="m9 6 6 6-6 6"/>',
+  close: '<path d="m6 6 12 12M6 18 18 6"/>',
+  check: '<path stroke-width="2.5" d="m5 12 4.5 4.5L20 6"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  play: '<path d="m7 5 11 7-11 7z" fill="currentColor" stroke-width="2.5"/>',
+  playCircle: '<circle cx="12" cy="12" r="9.5"/><path stroke-width="1.3" d="m10 8.7 5 3.3-5 3.3z" fill="currentColor"/>',
+  trophy: '<path d="M6 3h12c0 6 0 12-6 12S6 9 6 3Zm0 2H2q0 7 5 7m11-7h4q0 7-5 7m-5 3v5m-4 1h8"/>',
+  star: '<path d="m12 2 3.1 6.6 7.1 1-5.2 5 1.3 7-6.3-3.4-6.3 3.4 1.3-7-5.2-5 7.1-1z"/>',
+  target: '<circle cx="12" cy="12" r="9.5"/><circle cx="12" cy="12" r="5.5"/><circle cx="12" cy="12" r="1.5"/>',
+  cards: '<path d="M8 5.5 15 4 14.5 2 2 5.5 6 20l2-.5"/><rect x="9" y="6" width="12" height="16" rx="2"/><path d="M12.5 11h5m-5 4h3"/>',
+  rotate: '<path d="M3 11a9 9 0 1 1 3 8m-3-8V5m0 6h6"/>',
+  search: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5.5 5.5"/>',
+  heart: '<path fill="#e56156" stroke="#d9504d" d="M12 21 3.8 13C-1 7 6 0 12 6.4 18 0 25 7 20.2 13z"/>',
+  spark: '<path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9m8-3v6m-3-3h6m-1 12v4m-2-2h4"/>',
+  bulb: '<path d="M9 17c0-4-4-3-4-9a7 7 0 0 1 14 0c0 6-4 5-4 9zM10 21h4"/>',
+  layers: '<path d="m2 7 10-5 10 5-10 5zm0 5 10 5 10-5M2 17l10 5 10-5"/>',
+  key: '<path d="M10 11a6 6 0 1 1 3 3L6 21H2v-4z"/><circle cx="16.5" cy="7.5" r="1"/>',
+  cpu: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M9 9h6v6H9zm0-7v2m6-2v2M9 20v2m6-2v2M2 9h2m-2 6h2m16-6h2m-2 6h2"/>',
+  terminal: '<rect x="2" y="3" width="20" height="18" rx="3"/><path d="m6 8 4 4-4 4m7 0h4"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/>',
+  smartphone: '<rect x="5.5" y="2" width="13" height="20" rx="2"/><path d="M11 18.5h2"/>',
+  expand: '<path d="m8 7 4-4 4 4M8 17l4 4 4-4M4 12h16"/>',
+  info: '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.6"/>',
+  cloud: '<path d="M7 18a5 5 0 0 1-.6-10 6 6 0 0 1 11.5 2 4 4 0 1 1 0 8"/><path d="m8.8 15.6 2.4 2.4 4.8-5"/>',
+}
+
+export function icon(name, size = 20) {
+  return `<svg aria-hidden="true" class="icon ${name}" width="${size}" height="${size}" viewBox="0 0 24 24"
+    fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths[name]}</svg>`
+}
