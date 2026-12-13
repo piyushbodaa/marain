@@ -1,3 +1,4 @@
+import { visuals } from '../visuals.ts';
 import type { CurriculumModule } from '../schema.ts';
 
 export const MODULE_4: CurriculumModule = {
@@ -12,6 +13,7 @@ export const MODULE_4: CurriculumModule = {
   chapters: [
     {
       id: 'ch-4-1',
+      visual: visuals['ai-harness'],
       moduleId: 'mod-4-harnesses-agents',
       number: 1,
       title: 'Model vs. Harness: The Engine and the Car',
@@ -44,6 +46,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           heading: 'What makes a beginner-friendly harness',
+          visual: visuals['human-in-the-loop'],
           body: 'When evaluating any AI tool, look past flashy demos and check four practical harness traits:\n\n1. **Transparency**: Does it show you which files it read and what exact lines it wants to change?\n2. **Permission controls**: Can you scope access tightly and say Yes or No before sensitive reads, edits, or commands run?\n3. **Context hygiene**: Does it help keep long sessions tidy (like `/compact`)?\n4. **Easy undo**: Does it pair smoothly with Git checkpoints so mistakes are easy to inspect and revert?',
           callout: {
             type: 'tip',
@@ -62,6 +65,7 @@ export const MODULE_4: CurriculumModule = {
       quiz: [
         {
           id: 'q-4-1-1',
+          visual: visuals['ai-harness'],
           type: 'multiple_choice',
           question: 'In the "Engine vs. Car" analogy, what role does the AI Harness play?',
           options: [
@@ -76,6 +80,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-1-2',
+          visual: visuals['ai-harness'],
           type: 'true_false',
           question:
             'Two different AI coding apps using the exact same underlying model can produce very different results depending on the quality of their harness.',
@@ -86,6 +91,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-1-3',
+          visual: visuals['ai-agent'],
           type: 'spot_mistake',
           question:
             'Ben pastes "Fix my website’s broken navigation menu" into a plain web chatbot without sharing any files, and gets frustrated when it cannot edit his project directly. What is he missing?',
@@ -103,6 +109,7 @@ export const MODULE_4: CurriculumModule = {
     },
     {
       id: 'ch-4-2',
+      visual: visuals['tool-calling'],
       moduleId: 'mod-4-harnesses-agents',
       number: 2,
       title: 'Tool Calling, MCP & Real Permission Hygiene',
@@ -126,6 +133,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           heading: 'The old cable mess—and why MCP was invented',
+          visual: visuals['mcp'],
           body: 'Before 2024, connecting AI to external tools meant custom glue code for every single app—like the days when every phone needed its own proprietary charger.\n\n**MCP (Model Context Protocol)** created one open standard: **"USB-C for AI."** Build an MCP server once for Notion, Google Drive, GitHub, or a database, and any MCP-compatible AI harness can plug straight into it using one shared protocol.',
           callout: {
             type: 'tip',
@@ -135,6 +143,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           heading: 'Why BOTH reads and writes need permission guardrails',
+          visual: visuals['read-access'],
           body: 'A common myth is that read-only access is always completely safe. In reality, **both reads and writes carry real risks**:\n\n• **Sensitive reads risk data exfiltration**: If an agent can read `.env`, `~/.ssh`, private emails, or tax files AND also has network or messaging tools, a single trick can leak those secrets out.\n• **Untrusted content carries indirect prompt injection**: Reading a random web page, email, or GitHub issue can smuggle hidden instructions telling the agent to steal data or run commands!\n• **Write/send actions have real-world impact**: Always apply **least privilege** (narrow scopes, exclude secret files, read-only database roles where possible) and keep **human approval ON** for writes, external messages, purchases, and shell commands—even in workflows you use regularly.',
           callout: {
             type: 'warning',
@@ -153,6 +162,7 @@ export const MODULE_4: CurriculumModule = {
       quiz: [
         {
           id: 'q-4-2-1',
+          visual: visuals['mcp'],
           type: 'multiple_choice',
           question: 'Why is MCP (Model Context Protocol) often nicknamed "USB-C for AI"?',
           options: [
@@ -167,6 +177,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-2-2',
+          visual: visuals['read-access'],
           type: 'true_false',
           question:
             'Giving an AI agent read-only access to all your files and the public web is always completely harmless because it cannot edit anything directly.',
@@ -177,6 +188,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-2-3',
+          visual: visuals['human-in-the-loop'],
           type: 'spot_mistake',
           question:
             'Sam connects an AI agent to his work email and calendar via MCP and turns on "Auto-approve sending emails" after two good test runs. What risk did he overlook?',
@@ -194,6 +206,7 @@ export const MODULE_4: CurriculumModule = {
     },
     {
       id: 'ch-4-3',
+      visual: visuals['agent-loop'],
       moduleId: 'mod-4-harnesses-agents',
       number: 3,
       title: 'How AI Agents Loop: Think, Act, Observe, Approve',
@@ -208,6 +221,7 @@ export const MODULE_4: CurriculumModule = {
       sections: [
         {
           heading: 'Single-shot chat vs. the multi-step Agent Loop',
+          visual: visuals['ai-agent'],
           body: 'In a traditional one-turn chat, you ask a question and the AI takes a single blind swing. If its first draft has a typo, the chat just ends and leaves you stuck.\n\nAn **AI Agent** wraps the model in a repeating loop:\n\n1. **Think**: Break the goal into the next concrete step.\n2. **Act**: Request a tool call (read a file, edit CSS, run a test).\n3. **Observe**: Read the real output—did the check pass, or did an error appear?\n4. **Repeat (or Finish)**: If an error popped up, adjust the plan and try again; once verified, present a clear summary.',
           callout: {
             type: 'example',
@@ -217,6 +231,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           heading: 'Human-in-the-Loop: you stay the pilot',
+          visual: visuals['human-in-the-loop'],
           body: 'People sometimes picture "AI Agents" as runaway robots doing mysterious things unsupervised. In everyday building, reliable agents work as **collaborative co-pilots** with **Human-in-the-Loop** checkpoints.\n\nWhenever the agent wants to edit a file, install a package, or run a command, it pauses and shows you the exact action. You approve only what makes sense—or redirect it before anything changes.',
           callout: {
             type: 'tip',
@@ -244,6 +259,7 @@ export const MODULE_4: CurriculumModule = {
       quiz: [
         {
           id: 'q-4-3-1',
+          visual: visuals['agent-loop'],
           type: 'multiple_choice',
           question: 'What is the core repeating cycle of a standard AI Agent Loop?',
           options: [
@@ -258,6 +274,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-3-2',
+          visual: visuals['human-in-the-loop'],
           type: 'true_false',
           question:
             'Using an AI agent means you must let it make unlimited changes automatically without ever reviewing or approving its actions.',
@@ -268,6 +285,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-3-3',
+          visual: visuals['agent-loop'],
           type: 'spot_mistake',
           question:
             'An agent tries the exact same failing command four times in a row while building Leo’s app. Leo walks away for lunch hoping attempt #25 works. What should Leo have done instead?',
@@ -285,6 +303,7 @@ export const MODULE_4: CurriculumModule = {
     },
     {
       id: 'ch-4-4',
+      visual: visuals['claude-md'],
       moduleId: 'mod-4-harnesses-agents',
       number: 4,
       title: 'Instruction Files (`CLAUDE.md`), Rules & Skills',
@@ -308,6 +327,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           heading: 'Rules vs. Skills—and what `CLAUDE.md` CANNOT enforce',
+          visual: visuals['skills-and-rules'],
           body: 'As projects grow, dumping 500 lines into one always-on file clogs the context window on every single turn. Split instructions into two clean buckets:\n\n• **Rules (always-on)**: Short, universal project conventions (stack, style, test command). Keep them lean!\n• **Skills (on-demand playbooks)**: Detailed step-by-step checklists loaded ONLY when relevant—like a "Pre-Deploy QA Checklist" or "Accessibility Contrast Audit."\n\nJust as important: **`CLAUDE.md` is soft guidance, NOT a security sandbox!** Writing "never read `.env`" in markdown is a helpful hint, yet an LLM can forget or be tricked by prompt injection. Real security comes from **harness deny-lists, OS/container isolation, least-privilege tokens, and human approval**.',
           callout: {
             type: 'warning',
@@ -335,6 +355,7 @@ export const MODULE_4: CurriculumModule = {
       quiz: [
         {
           id: 'q-4-4-1',
+          visual: visuals['read-access'],
           type: 'multiple_choice',
           question: 'Why should you NEVER rely solely on a line in `CLAUDE.md` saying "Never read `.env` or run destructive commands" as your only security protection?',
           options: [
@@ -349,6 +370,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-4-2',
+          visual: visuals['claude-md'],
           type: 'true_false',
           question:
             'You need to know a special programming language to write a helpful `CLAUDE.md` or Skill file.',
@@ -359,6 +381,7 @@ export const MODULE_4: CurriculumModule = {
         },
         {
           id: 'q-4-4-3',
+          visual: visuals['claude-md'],
           type: 'spot_mistake',
           question:
             'Elena pastes a 25-page company handbook covering ten unrelated projects into her `CLAUDE.md` file so the AI "knows everything." What problem will that create?',
@@ -385,6 +408,7 @@ export const MODULE_4: CurriculumModule = {
     questions: [
       {
         id: 'mc-4-q1',
+        visual: visuals['ai-agent'],
         type: 'multiple_choice',
         question: 'Two coding tools call the exact same underlying LLM, yet Tool A reliably fixes bugs while Tool B keeps hallucinating line numbers. What best explains the gap?',
         options: [
@@ -399,6 +423,7 @@ export const MODULE_4: CurriculumModule = {
       },
       {
         id: 'mc-4-q2',
+        visual: visuals['read-access'],
         type: 'spot_mistake',
         question: 'A teammate gives an AI agent unrestricted read access to his home directory and web browser, saying "Read-only permissions can never cause security harm." What are the real risks?',
         options: [
@@ -413,6 +438,7 @@ export const MODULE_4: CurriculumModule = {
       },
       {
         id: 'mc-4-q3',
+        visual: visuals['read-access'],
         type: 'multiple_choice',
         question: 'Where should a hard rule blocking an AI agent from reading `.env` or running destructive commands be enforced?',
         options: [
@@ -427,6 +453,7 @@ export const MODULE_4: CurriculumModule = {
       },
       {
         id: 'mc-4-q4',
+        visual: visuals['skills-and-rules'],
         type: 'multiple_choice',
         question: 'Your team has 40 pages of specialized deployment steps used only once a month. Where should those instructions live?',
         options: [

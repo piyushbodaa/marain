@@ -1,3 +1,4 @@
+import { visuals } from '../visuals.ts';
 import type { CurriculumModule } from '../schema.ts';
 
 export const MODULE_6: CurriculumModule = {
@@ -12,6 +13,7 @@ export const MODULE_6: CurriculumModule = {
   chapters: [
     {
       id: 'ch-6-1',
+      visual: visuals['html'],
       moduleId: 'mod-6-build-website',
       number: 1,
       title: 'How Websites Work: HTML, CSS & JavaScript in 3 Minutes',
@@ -26,6 +28,7 @@ export const MODULE_6: CurriculumModule = {
       sections: [
         {
           heading: 'Meet the three friendly files inside a website folder',
+          visual: visuals['css'],
           body: 'Open almost any beginner website folder and you will see just three plain-text files working together as a team:\n\n• **`index.html` (HTML = Structure)**: Lists what exists on the page—headings, paragraphs, photos, links, and buttons. Every browser looks for `index.html` as the front door!\n• **`styles.css` (CSS = Look & Feel)**: Controls colors, fonts, rounded corners, dark mode, and how columns stack neatly on phones.\n• **`script.js` (JavaScript = Actions)**: Makes things happen when visitors interact—opening a mobile menu, toggling pricing monthly/yearly, or validating a contact form.',
           callout: {
             type: 'tip',
@@ -35,6 +38,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           heading: 'Why knowing this 3-file map makes your AI prompts dramatically better',
+          visual: visuals['javascript'],
           body: 'Once you know which file owns which job, talking to AI feels effortless:\n\n• Want to change wording or add a Testimonials section? That is **HTML**.\n• Want bigger headlines, a softer cream background, or cleaner phone spacing? That is **CSS**.\n• Want a FAQ accordion to expand smoothly when clicked? That is **JavaScript**.\n\nInstead of vaguely waving at the screen, you can guide AI right to the exact layer you want adjusted.',
           callout: {
             type: 'example',
@@ -62,6 +66,7 @@ export const MODULE_6: CurriculumModule = {
       quiz: [
         {
           id: 'q-6-1-1',
+          visual: visuals['css'],
           type: 'multiple_choice',
           question: 'You love the words and layout of your site, and now you want to adjust typography, button colors, and mobile spacing. Which layer controls how the website looks?',
           options: [
@@ -76,6 +81,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-1-2',
+          visual: visuals['html'],
           type: 'true_false',
           question:
             'You must buy a paid web domain before you can preview your `index.html` website in a browser.',
@@ -86,6 +92,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-1-3',
+          visual: visuals['javascript'],
           type: 'spot_mistake',
           question:
             'A friend wants a dynamic filterable pricing calculator with sleek mobile styling, and asks AI to build it "using only plain HTML tags with zero CSS and zero JavaScript." What will fall short?',
@@ -103,6 +110,7 @@ export const MODULE_6: CurriculumModule = {
     },
     {
       id: 'ch-6-2',
+      visual: visuals['mini-spec'],
       moduleId: 'mod-6-build-website',
       number: 2,
       title: 'Writing a Clear Mini-Spec Instead of Vague Prompts',
@@ -135,6 +143,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           heading: 'Keeping scope joyfully small for Version 1',
+          visual: visuals['mvp'],
           body: 'A crisp 4-section single-page website that loads in half a second and looks gorgeous on phones beats a half-finished 12-page mega-portal every time. Nail your Hero, Core Offering, Trust/Story, and Call-to-Action first—you can always add extra pages after Version 1 shines!',
           callout: {
             type: 'myth',
@@ -153,6 +162,7 @@ export const MODULE_6: CurriculumModule = {
       quiz: [
         {
           id: 'q-6-2-1',
+          visual: visuals['mini-spec'],
           type: 'multiple_choice',
           question: 'Which set of details belongs in a clear Website Mini-Spec before asking AI to generate HTML?',
           options: [
@@ -167,6 +177,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-2-2',
+          visual: visuals['mini-spec'],
           type: 'true_false',
           question:
             'You can ask AI to interview you with 5 quick questions and draft the Mini-Spec together before generating any website code.',
@@ -177,6 +188,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-2-3',
+          visual: visuals['mini-spec'],
           type: 'spot_mistake',
           question:
             'Vikram prompts: "Make an awesome modern website for my photography business with everything a photographer needs." He gets a purple sci-fi site with fake Latin text and a broken booking form. Why?',
@@ -194,6 +206,7 @@ export const MODULE_6: CurriculumModule = {
     },
     {
       id: 'ch-6-3',
+      visual: visuals['mobile-preview'],
       moduleId: 'mod-6-build-website',
       number: 3,
       title: 'Iterating Live & Fixing Visual Bugs with AI',
@@ -208,6 +221,7 @@ export const MODULE_6: CurriculumModule = {
       sections: [
         {
           heading: 'The Golden Rule of Iteration: ONE change per prompt',
+          visual: visuals['css'],
           body: 'Look at your first generated site and resist the urge to dump fifteen unrelated tweaks into one giant paragraph (*"Change the font, move the pricing cards, add a newsletter popup, invert dark mode, shrink the footer, and animate the logo"*). Asking for ten changes at once often breaks three things that already worked!\n\nInstead, work like a calm creative director—**one crisp adjustment at a time**:\n• Prompt 1: *"Make the hero headline larger and add more breathing room above the button."*\n• Check preview -> Love it! -> Prompt 2: *"Add a 3-card Pricing section right below Features."*\n• Check preview -> Love it! -> Save a Git checkpoint!',
           callout: {
             type: 'tip',
@@ -226,6 +240,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           heading: 'Using screenshots & Inspect Element to squash stubborn visual bugs',
+          visual: visuals['multimodal'],
           body: 'If a stubborn spacing bug refuses to budge after one text description, snap a quick screenshot and show it to your AI—or right-click the awkward button in your browser, choose **Inspect**, and note the element’s label (like `.hero-cta`). Handing that tiny clue to AI turns a 20-minute puzzle into a 5-second fix.',
           callout: {
             type: 'warning',
@@ -244,6 +259,7 @@ export const MODULE_6: CurriculumModule = {
       quiz: [
         {
           id: 'q-6-3-1',
+          visual: visuals['css'],
           type: 'multiple_choice',
           question: 'What is the safest way to refine an AI-generated website without accidentally breaking sections you already like?',
           options: [
@@ -258,6 +274,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-3-2',
+          visual: visuals['mobile-preview'],
           type: 'true_false',
           question:
             'You must know exact CSS property names like `flex-direction` or `border-radius` before asking AI to improve your website’s spacing or button shape.',
@@ -268,6 +285,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-3-3',
+          visual: visuals['mobile-preview'],
           type: 'spot_mistake',
           question:
             'Sara designs her portfolio on a wide monitor and shares the link immediately on social media without checking a phone viewport. Why might half her visitors struggle?',
@@ -285,6 +303,7 @@ export const MODULE_6: CurriculumModule = {
     },
     {
       id: 'ch-6-4',
+      visual: visuals['deployment'],
       moduleId: 'mod-6-build-website',
       number: 4,
       title: 'Putting Your Website on the Internet for Free',
@@ -308,6 +327,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           heading: 'Your 60-second pre-flight checklist before going live',
+          visual: visuals['backup'],
           body: 'Before sharing your new link with friends, family, or customers, run four quick sanity checks:\n\n1. **Front door check**: Confirm your main file is named exactly `index.html` (lowercase!).\n2. **Zero secrets check**: Confirm NO API keys, `.env` files, or frontend-exposed secret env vars sit inside the folder you upload.\n3. **Broken link & image check**: Tap every navigation link and button once, and confirm all images load.\n4. **Phone test**: Open the live link right on your phone to verify the real visitor experience!',
           callout: {
             type: 'warning',
@@ -335,6 +355,7 @@ export const MODULE_6: CurriculumModule = {
       quiz: [
         {
           id: 'q-6-4-1',
+          visual: visuals['deployment'],
           type: 'multiple_choice',
           question: 'What is the fastest zero-setup way to publish a clean folder containing `index.html`, `styles.css`, and `script.js` on the public internet for free?',
           options: [
@@ -349,6 +370,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-4-2',
+          visual: visuals['backup'],
           type: 'true_false',
           question:
             'Because a website is hosted on Netlify or GitHub Pages, any `.env` file placed inside the uploaded static folder is automatically hidden from visitors.',
@@ -359,6 +381,7 @@ export const MODULE_6: CurriculumModule = {
         },
         {
           id: 'q-6-4-3',
+          visual: visuals['deployment'],
           type: 'spot_mistake',
           question:
             'Owen drags his finished website folder onto Netlify Drop, opens his new URL, and gets a "Page Not Found (404)" error. Inside his folder, the homepage is named `MyHomePage.html`. What caused the 404?',
@@ -385,6 +408,7 @@ export const MODULE_6: CurriculumModule = {
     questions: [
       {
         id: 'mc-6-q1',
+        visual: visuals['javascript'],
         type: 'multiple_choice',
         question: 'Your portfolio copy and layout are final, but the contact form needs email validation when tapped and buttons need larger mobile tap targets. Which two files should you ask AI to edit?',
         options: [
@@ -399,6 +423,7 @@ export const MODULE_6: CurriculumModule = {
       },
       {
         id: 'mc-6-q2',
+        visual: visuals['mini-spec'],
         type: 'spot_mistake',
         question: 'Before generating a cafe site, Priya prompts: "Build an amazing modern website for my cafe—add everything a restaurant might need." What is the quickest fix?',
         options: [
@@ -413,6 +438,7 @@ export const MODULE_6: CurriculumModule = {
       },
       {
         id: 'mc-6-q3',
+        visual: visuals['diff'],
         type: 'multiple_choice',
         question: 'You love your site’s header and pricing cards, and only want the footer links stacked cleanly on phones. How should you prompt the change?',
         options: [
@@ -427,6 +453,7 @@ export const MODULE_6: CurriculumModule = {
       },
       {
         id: 'mc-6-q4',
+        visual: visuals['deployment'],
         type: 'spot_mistake',
         question: 'Before uploading a static site folder to Netlify Drop, Leo leaves `Home.HTML` as the landing file and leaves his `.env` file inside the folder. What two problems will hit immediately?',
         options: [

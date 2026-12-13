@@ -2,13 +2,14 @@ import './build.mjs'
 import { createServer } from 'node:http'
 import { readFileSync, existsSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
+import { videoRange } from './js/range.js'
 
 const config = JSON.parse(readFileSync('vercel.json'))
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ttf': 'font/ttf',
   '.webmanifest': 'application/manifest+json', '.json': 'application/json',
-  '.txt': 'text/plain', '.xml': 'application/xml',
+  '.txt': 'text/plain', '.xml': 'application/xml', '.mp4': 'video/mp4',
 }
 const root = resolve('dist')
 createServer((req, res) => {
@@ -24,5 +25,12 @@ createServer((req, res) => {
     file = resolve(root, '404.html')
   }
   res.setHeader('Content-Type', types[extname(file)] ?? 'application/octet-stream')
-  res.end(readFileSync(file))
+  const body = readFileSync(file)
+  if (extname(file) === '.mp4') {
+    res.setHeader('Accept-Ranges', 'bytes')
+    const range = videoRange(req.headers.range, body.length)
+    if (range) return res.writeHead(range.status, range.headers)
+      .end(range.status === 206 ? body.subarray(range.start, range.end + 1) : undefined)
+  }
+  res.end(body)
 }).listen(44172, '127.0.0.1', () => console.log('Marain running at http://127.0.0.1:44172'))

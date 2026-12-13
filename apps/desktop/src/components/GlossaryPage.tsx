@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { BookMarked, ChevronDown, ChevronUp, Lightbulb, Search, Sparkles, X } from 'lucide-react';
 import type { GlossaryCategory, GlossaryTerm } from '../types/curriculum';
 import { InlineMarkdown } from '../utils/RichText';
+import { VisualExample } from './VisualExample';
 
 interface GlossaryPageProps {
   terms: GlossaryTerm[];
@@ -74,7 +75,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ terms, initialSearch
             onClick={handleToggleAll}
             className="rounded-xl border border-slate-200 bg-[#FAFAF7] px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
-            {expandAll ? 'Collapse Analogies' : 'Expand All Analogies'}
+            {expandAll ? 'Collapse all' : 'Expand all examples'}
           </button>
         </div>
 
@@ -183,6 +184,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ terms, initialSearch
 
                 {isExpanded ? (
                   <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-3.5 dark:border-slate-800">
+                    <VisualExample example={item.visual} />
                     <div className="rounded-xl border border-amber-200/80 bg-amber-50/70 p-3 text-xs leading-relaxed dark:border-amber-900/60 dark:bg-amber-950/35">
                       <p className="flex items-center gap-1 font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">
                         <Lightbulb className="h-3.5 w-3.5" />
@@ -209,7 +211,7 @@ export const GlossaryPage: React.FC<GlossaryPageProps> = ({ terms, initialSearch
                     onClick={() => toggleCard(item.id)}
                     className="mt-3 self-start text-xs font-semibold text-emerald-700 hover:text-emerald-800 dark:text-emerald-400"
                   >
-                    See everyday analogy &amp; example &rarr;
+                    {item.visual.seconds ? 'See demo and examples' : 'See illustration and examples'} &rarr;
                   </button>
                 )}
               </div>

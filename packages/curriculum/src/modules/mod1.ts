@@ -1,3 +1,4 @@
+import { visuals } from '../visuals.ts';
 import type { CurriculumModule } from '../schema.ts';
 
 export const MODULE_1: CurriculumModule = {
@@ -12,6 +13,7 @@ export const MODULE_1: CurriculumModule = {
   chapters: [
     {
       id: 'ch-1-1',
+      visual: visuals['ai'],
       moduleId: 'mod-1-what-is-ai',
       number: 1,
       title: 'Rules vs. Patterns: Why AI Feels Different',
@@ -35,6 +37,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           heading: 'AI learns patterns into frozen weights',
+          visual: visuals['training-vs-inference'],
           body: 'Instead of hand-coding rules, AI labs train a network on billions of examples, adjusting internal numbers called **model weights** until its guesses improve. That expensive study phase is **training**. When you send a prompt later, the weights stay frozen while it generates a reply—a fast step called **inference**.',
           callout: {
             type: 'myth',
@@ -44,6 +47,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           heading: 'Pick the right tool for the job',
+          visual: visuals['right-tool'],
           body: 'Because AI predicts probabilities rather than running exact formulas, reach for it on messy human tasks—drafting replies, summarizing notes, comparing options, or untangling jargon. Keep exact arithmetic, budgets, and legal totals inside spreadsheets or deterministic code.',
           callout: {
             type: 'tip',
@@ -62,6 +66,7 @@ export const MODULE_1: CurriculumModule = {
       quiz: [
         {
           id: 'q-1-1-1',
+          visual: visuals['ai'],
           type: 'multiple_choice',
           question: 'How does modern AI handle a messy task like sorting sarcastic customer complaints differently from traditional software?',
           options: [
@@ -76,6 +81,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-1-2',
+          visual: visuals['training-vs-inference'],
           type: 'true_false',
           question:
             'When you correct a mistake in a chat with Claude or ChatGPT, the model permanently updates its core weights for all users right away.',
@@ -86,6 +92,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-1-3',
+          visual: visuals['right-tool'],
           type: 'spot_mistake',
           question:
             'Maya pastes 600 monthly receipts into a plain AI chat and asks for an exact tax total instead of using a spreadsheet. What is the real risk?',
@@ -103,6 +110,7 @@ export const MODULE_1: CurriculumModule = {
     },
     {
       id: 'ch-1-2',
+      visual: visuals['llm'],
       moduleId: 'mod-1-what-is-ai',
       number: 2,
       title: 'How LLMs Write: One Token at a Time',
@@ -117,6 +125,7 @@ export const MODULE_1: CurriculumModule = {
       sections: [
         {
           heading: 'What "Large Language Model" means in plain English',
+          visual: visuals['multimodal'],
           body: '**Large** refers to billions of tuned weights trained on massive text collections. **Language** reflects how it reads and writes human prose and code—and modern **multimodal** models also take screenshots, photos, or audio as input. **Model** simply means a mathematical map of patterns.',
           callout: {
             type: 'example',
@@ -126,6 +135,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           heading: 'Generated live, never copied from an answer vault',
+          visual: visuals['next-token-prediction'],
           body: 'An LLM writes one small text chunk (**token**) at a time, feeds that chunk back into the conversation, and predicts the next until it outputs a stop signal. Because several continuations can have similar probabilities, asking the same creative prompt twice often yields two fresh answers.',
           callout: {
             type: 'myth',
@@ -153,6 +163,7 @@ export const MODULE_1: CurriculumModule = {
       quiz: [
         {
           id: 'q-1-2-1',
+          visual: visuals['next-token-prediction'],
           type: 'multiple_choice',
           question: 'Why does asking the exact same brainstorming prompt twice often give you two different replies?',
           options: [
@@ -167,6 +178,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-2-2',
+          visual: visuals['multimodal'],
           type: 'true_false',
           question:
             'Because a multimodal LLM can read a screenshot of a receipt or error screen, it automatically searches the live internet to verify every detail in the image.',
@@ -177,6 +189,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-2-3',
+          visual: visuals['live-search'],
           type: 'spot_mistake',
           question:
             'Daniel asks an offline AI model for the closing price of a stock today and concludes: "It gave me a specific number with two decimals, so it must have checked live market data." What is the mistake?',
@@ -194,6 +207,7 @@ export const MODULE_1: CurriculumModule = {
     },
     {
       id: 'ch-1-3',
+      visual: visuals['model-tiers'],
       moduleId: 'mod-1-what-is-ai',
       number: 3,
       title: 'Choosing a Model: Families, Tiers & Open Weights',
@@ -217,6 +231,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           heading: 'Open-weights models change who controls the model',
+          visual: visuals['open-weights'],
           body: 'Teams such as Meta (**Llama**), **DeepSeek**, **Qwen**, and **Mistral** release **open-weights** models—publishing the finished parameter files publicly. Anyone can host them on chosen servers or run compact versions directly on their own hardware offline.',
           callout: {
             type: 'example',
@@ -244,6 +259,7 @@ export const MODULE_1: CurriculumModule = {
       quiz: [
         {
           id: 'q-1-3-1',
+          visual: visuals['model-tiers'],
           type: 'multiple_choice',
           question: 'Which task is the BEST fit for a fast, smaller model tier instead of a slow flagship reasoning model?',
           options: [
@@ -258,6 +274,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-3-2',
+          visual: visuals['open-weights'],
           type: 'true_false',
           question:
             'An open-weights model publishes its trained weight files so individuals or companies can host or run it on hardware they control.',
@@ -268,6 +285,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-3-3',
+          visual: visuals['model-tiers'],
           type: 'spot_mistake',
           question:
             'A colleague says: "I switched from ChatGPT to Claude and Gemini, so I am just paying three apps to talk to the exact same model underneath." What did they get wrong?',
@@ -285,6 +303,7 @@ export const MODULE_1: CurriculumModule = {
     },
     {
       id: 'ch-1-4',
+      visual: visuals['chat-wrapper'],
       moduleId: 'mod-1-what-is-ai',
       number: 4,
       title: 'Raw Models vs. AI Apps: What the Wrapper Adds',
@@ -308,6 +327,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           heading: 'What the chat wrapper quietly adds',
+          visual: visuals['ai-harness'],
           body: 'Consumer chat apps layer four big features around the raw model: **saved history**, a hidden **system prompt** (date, style, safety rules), **built-in tools** (web search, file readers, calculators), and a polished interface for streaming replies.',
           callout: {
             type: 'example',
@@ -317,6 +337,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           heading: 'One seam explains the entire AI ecosystem',
+          visual: visuals['live-search'],
           body: 'Once you separate the **raw model** from the **wrapper**, every AI product clicks into place. Voice assistants, research apps, and coding agents simply wrap the same raw models with different instructions and tools—setting you up for tokens, APIs, and agents in Units 2–4.',
           callout: {
             type: 'tip',
@@ -335,6 +356,7 @@ export const MODULE_1: CurriculumModule = {
       quiz: [
         {
           id: 'q-1-4-1',
+          visual: visuals['chat-wrapper'],
           type: 'multiple_choice',
           question: 'When you ask a follow-up question on turn #6 of a mobile AI chat, how does the AI know what you asked on turn #1?',
           options: [
@@ -349,6 +371,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-4-2',
+          visual: visuals['ai-harness'],
           type: 'true_false',
           question:
             'Two apps can call the exact same underlying AI model yet give different capabilities if one app attaches web search and file tools while the other does not.',
@@ -359,6 +382,7 @@ export const MODULE_1: CurriculumModule = {
         },
         {
           id: 'q-1-4-3',
+          visual: visuals['live-search'],
           type: 'spot_mistake',
           question:
             'Priya tests a bare model via API and gets "I cannot check live cricket scores," even though the same provider’s mobile app answered right away. She assumes the API runs an older, weaker model. What did she miss?',
@@ -385,6 +409,7 @@ export const MODULE_1: CurriculumModule = {
     questions: [
       {
         id: 'mc-1-q1',
+        visual: visuals['right-tool'],
         type: 'multiple_choice',
         question: 'You have 450 invoice lines to total for a client tax report and a tense client email to soften. What is the smartest split between regular software and AI?',
         options: [
@@ -399,6 +424,7 @@ export const MODULE_1: CurriculumModule = {
       },
       {
         id: 'mc-1-q2',
+        visual: visuals['hallucination'],
         type: 'spot_mistake',
         question: 'An offline AI model gives a confident, well-formatted paragraph quoting a 2026 court ruling you never heard of. A teammate says: "It wrote an exact case number and date, so it must be real." What is the mistake?',
         options: [
@@ -413,6 +439,7 @@ export const MODULE_1: CurriculumModule = {
       },
       {
         id: 'mc-1-q3',
+        visual: visuals['open-weights'],
         type: 'multiple_choice',
         question: 'A clinic wants to summarize private patient intake notes completely offline without sending text to any external cloud vendor. Which option fits best?',
         options: [
@@ -427,6 +454,7 @@ export const MODULE_1: CurriculumModule = {
       },
       {
         id: 'mc-1-q4',
+        visual: visuals['context-window'],
         type: 'spot_mistake',
         question: 'After 40 turns in one mobile chat, an AI forgets a rule you gave in message #1. Your friend blames the AI for "losing its training." What actually explains it?',
         options: [

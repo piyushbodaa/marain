@@ -1,3 +1,4 @@
+import { visuals } from '../visuals.ts';
 import type { CurriculumModule } from '../schema.ts';
 
 export const MODULE_2: CurriculumModule = {
@@ -12,6 +13,7 @@ export const MODULE_2: CurriculumModule = {
   chapters: [
     {
       id: 'ch-2-1',
+      visual: visuals['token'],
       moduleId: 'mod-2-tokens-prompts',
       number: 1,
       title: 'What Are Tokens? Why AI Reads Chunks, Not Letters',
@@ -26,6 +28,7 @@ export const MODULE_2: CurriculumModule = {
       sections: [
         {
           heading: 'Why AI uses tokens instead of letters or whole words',
+          visual: visuals['tokenizer'],
           body: 'Computers only understand numbers, so every piece of text has to be turned into numbers before an AI can process it. If we numbered every single letter (a=1, b=2), sentences would turn into super long chains that are slow to read. If we numbered every possible word in every language plus typos and code names, the dictionary would explode to millions of entries.\n\nTokens are the sweet spot in the middle. A program called a tokenizer keeps a vocabulary of roughly 50,000 to 200,000 common word pieces. In everyday English, **1 token equals roughly ¾ of a word**—so 100 tokens is about 75 words, and a 300-word email is around 400 tokens.',
           callout: {
             type: 'example',
@@ -62,6 +65,7 @@ export const MODULE_2: CurriculumModule = {
       quiz: [
         {
           id: 'q-2-1-1',
+          visual: visuals['token'],
           type: 'multiple_choice',
           question: 'Roughly how many everyday English words correspond to 100 tokens?',
           options: [
@@ -76,6 +80,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-1-2',
+          visual: visuals['tokenizer'],
           type: 'true_false',
           question:
             'An emoji or a word in a non-English language can sometimes use more than one token.',
@@ -86,6 +91,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-1-3',
+          visual: visuals['tokenizer'],
           type: 'spot_mistake',
           question:
             'Sam thinks: "My AI miscounted the letters in strawberry, which proves it is bad at all logic and coding." What is the real explanation?',
@@ -103,6 +109,7 @@ export const MODULE_2: CurriculumModule = {
     },
     {
       id: 'ch-2-2',
+      visual: visuals['context-window'],
       moduleId: 'mod-2-tokens-prompts',
       number: 2,
       title: 'The Context Window: AI’s Working Desk',
@@ -135,6 +142,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           heading: 'Keeping long projects crisp without losing your work',
+          visual: visuals['compact-command'],
           body: 'What if you are working on one big project—like planning an event or designing a site—and your chat gets really long? You have two pro moves:\n\n1. **Summarize and restart**: Ask the AI, "Summarize all our agreed decisions and current progress in 8 bullet points," copy that crisp summary, and paste it into a brand-new chat.\n2. **Use `/compact`**: Modern AI coding tools include a built-in `/compact` command that tidies up the desk for you automatically.',
           callout: {
             type: 'warning',
@@ -153,6 +161,7 @@ export const MODULE_2: CurriculumModule = {
       quiz: [
         {
           id: 'q-2-2-1',
+          visual: visuals['context-window'],
           type: 'multiple_choice',
           question: 'Which items count toward a model’s context window on turn 10 of a conversation?',
           options: [
@@ -167,6 +176,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-2-2',
+          visual: visuals['context-window'],
           type: 'true_false',
           question:
             'Keeping one giant 300-message chat thread for every unrelated question all month is the best way to get sharp answers.',
@@ -177,6 +187,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-2-3',
+          visual: visuals['compact-command'],
           type: 'spot_mistake',
           question:
             'Maya uploaded 40 pages of notes and chatted for two hours. Suddenly the AI ignores a formatting rule she gave in message #1. She thinks it is deliberately ignoring her. What likely happened?',
@@ -194,6 +205,7 @@ export const MODULE_2: CurriculumModule = {
     },
     {
       id: 'ch-2-3',
+      visual: visuals['system-prompt'],
       moduleId: 'mod-2-tokens-prompts',
       number: 3,
       title: 'System Prompts, User Prompts & Temperature',
@@ -217,6 +229,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           heading: 'The 4 ingredients of a rock-solid prompt',
+          visual: visuals['prompt'],
           body: 'You do not need to buy "500 secret prompt templates." Nearly every strong prompt simply answers four human questions:\n\n1. **Goal**: What exact outcome do you want?\n2. **Context / Audience**: Who is this for, and what background facts matter?\n3. **Examples**: Show one sample of the tone or structure you love ("Match this style: ...").\n4. **Constraints**: Word limit, format (bullet list, table, JSON), and what to avoid.\n\nBonus trick: if you are unsure what details matter, finish your prompt with **"Ask me 3 quick clarifying questions before you start."**',
           callout: {
             type: 'tip',
@@ -226,6 +239,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           heading: 'Temperature: the predictability vs. creativity dial',
+          visual: visuals['temperature'],
           body: 'Remember how an LLM assigns probabilities to every possible next token? **Temperature** is a numeric dial (commonly `0.0` to `1.0`) that decides whether the model sticks strictly to the top-ranked token or occasionally picks surprising runners-up.\n\n• **Low temperature (0.0–0.2)**: Calm, steady, repeatable. Ideal for extracting invoice numbers, translating accurately, or editing code.\n• **Medium temperature (0.4–0.7)**: Natural everyday conversation and clear explanations.\n• **High temperature (0.8–1.0+)**: Playful, unexpected, diverse—great for brainstorming brand names or story twists (though too high turns into gibberish!).',
           callout: {
             type: 'myth',
@@ -244,6 +258,7 @@ export const MODULE_2: CurriculumModule = {
       quiz: [
         {
           id: 'q-2-3-1',
+          visual: visuals['temperature'],
           type: 'multiple_choice',
           question: 'When should you prefer a LOW temperature setting (like 0.0–0.2)?',
           options: [
@@ -258,6 +273,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-3-2',
+          visual: visuals['hallucination'],
           type: 'true_false',
           question:
             'Setting temperature to 0 guarantees that an AI will never hallucinate or make factual mistakes.',
@@ -268,6 +284,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-3-3',
+          visual: visuals['prompt'],
           type: 'spot_mistake',
           question:
             'Alex wants a landing page headline for his neighborhood bakery and types only: "Give me marketing copy." Why will the result feel generic?',
@@ -285,6 +302,7 @@ export const MODULE_2: CurriculumModule = {
     },
     {
       id: 'ch-2-4',
+      visual: visuals['hallucination'],
       moduleId: 'mod-2-tokens-prompts',
       number: 4,
       title: 'Hallucinations: Why AI Sounds Confident When It’s Wrong',
@@ -308,6 +326,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           heading: 'Grounding: turning a closed-book guess into an open-book check',
+          visual: visuals['grounding'],
           body: 'The single best antidote to hallucinations is **grounding**—putting the real source material right onto the AI’s desk instead of asking it to recall from memory.\n\nRather than asking "What is my company’s refund policy?", paste the public refund policy text into the prompt and ask: *"Using ONLY the policy pasted below, answer the customer’s question and quote the exact sentence. If the policy does not say, reply: Not covered in the document."* Giving the AI explicit permission to say "I do not know" cuts guesswork dramatically—just remember to **redact private personal IDs, passwords, API keys, or confidential secrets** before pasting documents into any cloud chat.',
           callout: {
             type: 'example',
@@ -335,6 +354,7 @@ export const MODULE_2: CurriculumModule = {
       quiz: [
         {
           id: 'q-2-4-1',
+          visual: visuals['grounding'],
           type: 'multiple_choice',
           question: 'What is the most effective way to reduce hallucinations when asking AI about a specific clause in your apartment lease?',
           options: [
@@ -349,6 +369,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-4-2',
+          visual: visuals['hallucination'],
           type: 'true_false',
           question:
             'If an AI writes a detailed citation with an author name, journal title, and publication year, that guarantees the paper actually exists.',
@@ -359,6 +380,7 @@ export const MODULE_2: CurriculumModule = {
         },
         {
           id: 'q-2-4-3',
+          visual: visuals['hallucination'],
           type: 'spot_mistake',
           question:
             'Jordan asks an AI (without web search): "What time does the new cafe on Oak Street close tonight?" and drives over based on its confident "9:00 PM" reply. What went wrong?',
@@ -385,6 +407,7 @@ export const MODULE_2: CurriculumModule = {
     questions: [
       {
         id: 'mc-2-q1',
+        visual: visuals['context-window'],
         type: 'multiple_choice',
         question: 'You have been brainstorming a holiday trip for 60 messages and now need an AI to draft a formal job cover letter. What is the smartest move?',
         options: [
@@ -399,6 +422,7 @@ export const MODULE_2: CurriculumModule = {
       },
       {
         id: 'mc-2-q2',
+        visual: visuals['temperature'],
         type: 'spot_mistake',
         question: 'A team sets `temperature = 0` on an ungrounded customer-support bot and tells management: "Now the AI cannot hallucinate wrong return policies." What is wrong with that claim?',
         options: [
@@ -413,6 +437,7 @@ export const MODULE_2: CurriculumModule = {
       },
       {
         id: 'mc-2-q3',
+        visual: visuals['grounding'],
         type: 'multiple_choice',
         question: 'You want an AI to extract warranty exclusions from a 12-page appliance manual PDF without guessing. Which prompt strategy works best?',
         options: [
@@ -427,6 +452,7 @@ export const MODULE_2: CurriculumModule = {
       },
       {
         id: 'mc-2-q4',
+        visual: visuals['tokenizer'],
         type: 'multiple_choice',
         question: 'Two messages have the exact same character count on screen: one is plain English prose, and the other mixes emojis, URLs, and non-English script. Which statement is accurate?',
         options: [

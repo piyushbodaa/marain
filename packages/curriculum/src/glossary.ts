@@ -1,9 +1,11 @@
+import { visuals } from './visuals.ts';
 import type { GlossaryTerm } from './schema.ts';
 
 export const GLOSSARY: GlossaryTerm[] = [
   // FOUNDATIONS (8)
   {
     id: 'ai',
+    visual: visuals['ai'],
     term: 'AI (Artificial Intelligence)',
     shortDef:
       'Software that learns patterns from examples instead of following a rigid list of hand-written if/then rules.',
@@ -15,6 +17,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'llm',
+    visual: visuals['llm'],
     term: 'LLM (Large Language Model)',
     shortDef:
       'A type of AI trained on vast amounts of text and code to predict the most useful next chunk of text in a conversation.',
@@ -26,6 +29,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'next-token-prediction',
+    visual: visuals['next-token-prediction'],
     term: 'Next-Token Prediction',
     shortDef:
       'The core mechanism inside an LLM: guessing the single most likely next word-piece, one piece at a time, until a full reply is formed.',
@@ -37,6 +41,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'model-weights',
+    visual: visuals['model-weights'],
     term: 'Model Weights (Parameters)',
     shortDef:
       'Billions of tuned numbers stored inside an AI model file that capture everything it learned during training.',
@@ -48,6 +53,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'open-weights',
+    visual: visuals['open-weights'],
     term: 'Open-Weights Model',
     shortDef:
       'An AI model whose creators publish the trained weight files publicly so anyone can inspect, host, or run it on their own hardware.',
@@ -59,6 +65,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'multimodal',
+    visual: visuals['multimodal'],
     term: 'Multimodal AI',
     shortDef:
       'An AI model that can understand or create more than just plain text—such as images, screenshots, PDFs, audio, or video.',
@@ -70,6 +77,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'training-vs-inference',
+    visual: visuals['training-vs-inference'],
     term: 'Training vs. Inference',
     shortDef:
       'Training is the expensive months-long study phase that builds a model; inference is the fast everyday act of asking the trained model a question.',
@@ -81,6 +89,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'chat-wrapper',
+    visual: visuals['chat-wrapper'],
     term: 'AI Chat App (Wrapper)',
     shortDef:
       'The user-friendly website or mobile app (like ChatGPT, Claude.ai, or Gemini) built around a raw model to add chat history, file uploads, and search.',
@@ -94,6 +103,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   // TOKENS & PROMPTS (8)
   {
     id: 'token',
+    visual: visuals['token'],
     term: 'Token',
     shortDef:
       'A small chunk of text—roughly three-quarters of an English word—that AI actually reads, counts, and bills you for.',
@@ -105,6 +115,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'tokenizer',
+    visual: visuals['tokenizer'],
     term: 'Tokenizer',
     shortDef:
       'The translator program that slices your text into numbered tokens before the AI sees it, and glues numbered tokens back into readable text for you.',
@@ -116,6 +127,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'context-window',
+    visual: visuals['context-window'],
     term: 'Context Window',
     shortDef:
       'The maximum number of tokens an AI model can keep in active view at one time—including instructions, uploaded files, your chat history, and its reply.',
@@ -127,6 +139,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'prompt',
+    visual: visuals['prompt'],
     term: 'Prompt',
     shortDef:
       'The message, question, or instructions you give to an AI to tell it what you want.',
@@ -138,6 +151,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'system-prompt',
+    visual: visuals['system-prompt'],
     term: 'System Prompt',
     shortDef:
       'Hidden top-level instructions placed before the conversation starts that define the AI’s role, tone, boundaries, and rules.',
@@ -149,6 +163,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'temperature',
+    visual: visuals['temperature'],
     term: 'Temperature',
     shortDef:
       'A dial (usually 0.0 to 1.0+) that controls how predictable or adventurous an AI is when picking its next token.',
@@ -160,6 +175,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'hallucination',
+    visual: visuals['hallucination'],
     term: 'Hallucination',
     shortDef:
       'When an AI invents a plausible-sounding fact, quote, citation, or code function that does not actually exist.',
@@ -171,6 +187,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'grounding',
+    visual: visuals['grounding'],
     term: 'Grounding (Fact-Checking Context)',
     shortDef:
       'Giving an AI real source documents, web search results, or database records to base its answer on instead of relying purely on memorized patterns.',
@@ -184,6 +201,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   // MONEY, CREDITS & API KEYS (8)
   {
     id: 'ai-credits',
+    visual: visuals['ai-credits'],
     term: 'AI Credits (Pay-As-You-Go)',
     shortDef:
       'Prepaid or metered balance used to pay directly for the exact number of tokens you send and receive through an AI provider’s API.',
@@ -195,6 +213,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'api',
+    visual: visuals['api'],
     term: 'API (Application Programming Interface)',
     shortDef:
       'A structured digital doorway that lets one piece of software send requests to another program—like your app talking directly to Claude or Gemini.',
@@ -206,6 +225,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'api-key',
+    visual: visuals['api-key'],
     term: 'API Key',
     shortDef:
       'A secret credential string (such as sk-...) that authenticates API requests and bills usage to your account—always scope it to one project with minimum permissions.',
@@ -217,6 +237,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'env-file',
+    visual: visuals['env-file'],
     term: '.env File',
     shortDef:
       'A local plain-text configuration file that keeps secrets like API keys separate from source code—it is unencrypted on disk, so keep it out of Git, zip backups, and AI chat context.',
@@ -228,6 +249,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'gitignore',
+    visual: visuals['gitignore'],
     term: '.gitignore',
     shortDef:
       'A plain-text checklist telling Git which untracked files—especially `.env` secret files—to ignore so they are never staged or pushed to a repository.',
@@ -239,6 +261,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'token-pricing',
+    visual: visuals['token-pricing'],
     term: 'Input vs. Output Token Pricing',
     shortDef:
       'API providers charge per million tokens, usually pricing input tokens (what you send) much lower than output tokens (what the AI writes back).',
@@ -250,6 +273,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'rate-limit',
+    visual: visuals['rate-limit'],
     term: 'Rate Limit, Quota & Spending Cap',
     shortDef:
       'Safeguards that cap requests per minute/day (rate limits and quotas) or monthly spend (prepaid balances, workspace caps, and alerts)—noting that some cloud budgets only send alerts rather than stopping charges.',
@@ -261,6 +285,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'local-model',
+    visual: visuals['local-model'],
     term: 'Local Model (Ollama)',
     shortDef:
       'An open-weights AI model downloaded and run directly on your own computer with zero cloud fees and full offline privacy.',
@@ -274,6 +299,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   // HARNESSES, TOOLS & AGENTS (8)
   {
     id: 'ai-harness',
+    visual: visuals['ai-harness'],
     term: 'AI Harness',
     shortDef:
       'The software shell wrapped around an LLM that manages its system prompt, context window, tool permissions, safety approvals, and step-by-step execution loop.',
@@ -285,6 +311,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'ai-agent',
+    visual: visuals['ai-agent'],
     term: 'AI Agent',
     shortDef:
       'An LLM inside a harness that can plan multiple steps, use tools to inspect or change the real world, check the results, and keep going until a goal is finished.',
@@ -296,6 +323,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'tool-calling',
+    visual: visuals['tool-calling'],
     term: 'Tool Calling (Function Calling)',
     shortDef:
       'The ability of an AI model to output a structured request asking its harness to run an action—such as reading a file, searching the web, or running a command.',
@@ -307,6 +335,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'mcp',
+    visual: visuals['mcp'],
     term: 'MCP (Model Context Protocol)',
     shortDef:
       'An open standard that lets any AI harness plug into external tools and data sources (like Google Drive, Slack, browsers, or databases) using one universal format.',
@@ -318,6 +347,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'agent-loop',
+    visual: visuals['agent-loop'],
     term: 'Agent Loop (Think–Act–Observe)',
     shortDef:
       'The repeating cycle an agent uses to solve multi-step tasks: think about the next step, call a tool, read the real output, and adjust until done.',
@@ -329,6 +359,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'human-in-the-loop',
+    visual: visuals['human-in-the-loop'],
     term: 'Human-in-the-Loop Approval',
     shortDef:
       'A safety checkpoint where an AI agent pauses for your explicit approval before editing files, running commands, sending external messages, or spending money—paired with least-privilege permissions.',
@@ -340,6 +371,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'claude-md',
+    visual: visuals['claude-md'],
     term: 'CLAUDE.md (Project Instructions)',
     shortDef:
       'A plain-English markdown file in a project folder that shares preferences, folder layout, and workflow conventions with an AI tool every session (helpful guidance, not a hard security boundary).',
@@ -351,6 +383,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'skills-and-rules',
+    visual: visuals['skills-and-rules'],
     term: 'Rules & Skills',
     shortDef:
       'Reusable instruction booklets you save once so an AI harness always follows specific standards (rules) or knows step-by-step playbooks for specialized tasks (skills).',
@@ -364,6 +397,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   // TERMINAL & CLAUDE CLI (8)
   {
     id: 'terminal',
+    visual: visuals['terminal'],
     term: 'Terminal (Command Line / Shell)',
     shortDef:
       'A text-based window for talking directly to your computer’s operating system—doing the same things as clicking folders and buttons, just by typing short commands.',
@@ -375,6 +409,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'cli',
+    visual: visuals['cli'],
     term: 'CLI (Command-Line Interface)',
     shortDef:
       'Any program you run by typing its name inside the terminal rather than clicking a graphical window icon.',
@@ -386,6 +421,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'claude-code',
+    visual: visuals['claude-code'],
     term: 'Claude Code CLI',
     shortDef:
       'Anthropic’s terminal-based AI coding agent that lives right inside your project folder, reads your files, suggests edits with visual diffs, and runs commands with your approval.',
@@ -397,6 +433,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'working-directory',
+    visual: visuals['working-directory'],
     term: 'Working Directory (pwd & cd)',
     shortDef:
       'The exact folder your terminal is currently standing inside—every command or AI CLI you launch looks in this folder first.',
@@ -408,6 +445,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'diff',
+    visual: visuals['diff'],
     term: 'Diff (Code Difference View)',
     shortDef:
       'A side-by-side or line-by-line highlight showing removed lines in red (`-`) and newly added lines in green (`+`) before or after an edit.',
@@ -419,6 +457,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'compact-command',
+    visual: visuals['compact-command'],
     term: '/compact (Context Compaction)',
     shortDef:
       'A slash command in AI CLIs like Claude Code that summarizes a long, messy conversation into clean bullet notes to free up space in the context window.',
@@ -430,6 +469,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'git',
+    visual: visuals['git'],
     term: 'Git (Version Control)',
     shortDef:
       'A free time-machine system for project folders that tracks every change you make and lets you inspect diffs or roll back to an earlier working version.',
@@ -441,6 +481,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'commit',
+    visual: visuals['commit'],
     term: 'Git Commit (Save Point)',
     shortDef:
       'A labeled snapshot of your project files saved into Git’s history at a moment when everything works nicely.',
@@ -454,6 +495,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   // BUILDING WEBSITES & APPS (10)
   {
     id: 'html',
+    visual: visuals['html'],
     term: 'HTML (Structure)',
     shortDef:
       'The skeleton of every webpage—plain text tags that define headings, paragraphs, images, links, and buttons.',
@@ -465,6 +507,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'css',
+    visual: visuals['css'],
     term: 'CSS (Styling)',
     shortDef:
       'The design rules that control how a website looks—colors, fonts, spacing, rounded corners, dark mode, and mobile layout.',
@@ -476,6 +519,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'javascript',
+    visual: visuals['javascript'],
     term: 'JavaScript (Interactivity)',
     shortDef:
       'The programming language built into every web browser that makes pages respond when you click buttons, type text, calculate totals, or save data.',
@@ -487,6 +531,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'mini-spec',
+    visual: visuals['mini-spec'],
     term: 'Mini-Spec (Product Brief)',
     shortDef:
       'A short, structured plain-English description of who a website or app is for, what sections or features it needs, and what vibe it should have—written before prompting AI.',
@@ -498,6 +543,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'deployment',
+    visual: visuals['deployment'],
     term: 'Deployment (Publishing Live)',
     shortDef:
       'Uploading your website or app files from your personal computer to a hosting server so anyone with a link can open it on the internet.',
@@ -509,6 +555,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'state',
+    visual: visuals['state'],
     term: 'App State',
     shortDef:
       'All the live, changing information an app keeps track of right now—like which habits are checked off, what is in your cart, or whether dark mode is on.',
@@ -520,6 +567,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'local-storage',
+    visual: visuals['local-storage'],
     term: 'LocalStorage & Databases',
     shortDef:
       'Ways an app remembers data after reload—`localStorage` saves small non-sensitive data inside one browser, while a backend database stores shared data and protects secrets.',
@@ -531,6 +579,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'mvp',
+    visual: visuals['mvp'],
     term: 'MVP (Minimum Viable Product)',
     shortDef:
       'The smallest, simplest version of your app idea that actually solves the core problem—built first before adding fancy extras.',
@@ -542,6 +591,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'console-error',
+    visual: visuals['console-error'],
     term: 'Console & Error Message',
     shortDef:
       'The browser or terminal’s behind-the-scenes diagnostic log where programs print exact clues (file name, line number, and reason) whenever something breaks.',
@@ -553,6 +603,7 @@ export const GLOSSARY: GlossaryTerm[] = [
   },
   {
     id: 'frontend-backend',
+    visual: visuals['frontend-backend'],
     term: 'Frontend vs. Backend',
     shortDef:
       'The frontend is everything users see and click on their screen; the backend is the behind-the-scenes server that safely handles logins, shared databases, and secret API keys.',

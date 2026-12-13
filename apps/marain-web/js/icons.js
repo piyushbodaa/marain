@@ -1,4 +1,7 @@
 const paths = {
+  pause: '<path stroke-width="4" d="M8 5v14m8-14v14"/>',
+  fullscreen: '<path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/>',
+  zoom: '<circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7 10.5h7M10.5 7v7"/>',
   path: '<path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/>',
   book: '<path d="M2 4q5-2 10 1 5-3 10-1v15q-5-2-10 1-5-3-10-1zM12 5v15"/>',
   saved: '<path d="M5 4.5A2 2 0 0 1 7 2.5h10a2 2 0 0 1 2 2v16.8l-7-4.8-7 4.8z"/>',

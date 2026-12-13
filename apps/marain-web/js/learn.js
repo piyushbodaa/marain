@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { visual } from './visual.js'
 import { blocks, bookmark, daily, esc, inline, meter, pad } from './ui.js'
 import { completed, dailyXp, goal, mastered, nextStep, passed, rank, required, unitCount } from './engine.js'
 
@@ -118,7 +119,7 @@ export function learn(state, course, expanded) {
       <aside class="rail">
         ${daily(state)}
         <section class="panel quick">
-          <img src="/art/cards.webp" width="118" height="118" alt="">
+          ${icon('cards', 58)}
           <h2>Flashcards</h2>
           <p>Practice ${glossary.length} AI terms from your phrasebook.</p>
           <a href="#flashcards" class="text-btn">Practice now ${icon('arrow', 18)}</a>
@@ -162,6 +163,7 @@ export function reader(state, course, unit, chapter, origin) {
     <h1>${inline(chapter.title)}</h1>
     <div class="prose">
       <p class="intro">${inline(chapter.summary)}</p>
+      ${visual(chapter.visual)}
       <aside class="callout analogy">
         <div class="eyebrow">${icon('bulb', 18)} Everyday analogy</div>
         <h3>${inline(chapter.analogy.title)}</h3>${blocks(chapter.analogy.body)}
@@ -169,6 +171,7 @@ export function reader(state, course, unit, chapter, origin) {
       ${chapter.sections.map(section => {
         const note = section.callout
         return `<h2>${inline(section.heading)}</h2>${blocks(section.body)}
+          ${visual(section.visual)}
           ${note ? `<aside class="callout ${note.type}">
             <div class="eyebrow">${labels[note.type]}</div><h3>${inline(note.title)}</h3>${blocks(note.body)}</aside>` : ''}`
       }).join('')}

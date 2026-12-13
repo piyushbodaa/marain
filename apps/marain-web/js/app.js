@@ -5,6 +5,7 @@ import { destination, learn, reader, savedPage } from './learn.js'
 import { newCheck, practice } from './practice.js'
 import { browse, deck, definition, flashcard, phrasebook } from './phrasebook.js'
 import { progress } from './progress.js'
+import { setupVisuals } from './visual.js'
 
 const $ = selector => document.querySelector(selector)
 const main = $('main')
@@ -114,13 +115,19 @@ function route() {
     state.lastLesson = chapter.id
     save()
   }
+  const entry = page === 'phrasebook' && terms.find(t => t.id === u)
+  if (entry) Object.assign(book, { category: entry.category, query: '', index: 0, flipped: false })
   attempt = newCheck()
   document.body.dataset.page = page
   render()
   document.title = page === 'learn' ? 'Marain — Learn the language of AI' :
     `${page === 'flashcards' ? 'Flashcards' : $('h1')?.textContent ?? 'Learn'} — Marain`
   main.focus({ preventScroll: true })
-  if (page === 'learn' && unit) $(`#unit-${unit.number}`).scrollIntoView()
+  if (entry) {
+    const card = document.getElementById(`term-${entry.id}`)
+    card.open = true
+    card.scrollIntoView()
+  } else if (page === 'learn' && unit) $(`#unit-${unit.number}`).scrollIntoView()
   else window.scrollTo(0, 0)
 }
 
@@ -229,7 +236,7 @@ function onClick(event) {
       if (action !== 'flip') book.index = (book.index + 1) % list.length
       book.flipped = action === 'flip' && !book.flipped
       $('#deck').innerHTML = flashcard(state, terms, book)
-      $('.flip').focus({ preventScroll: true })
+      $('[data-action="flip"]').focus({ preventScroll: true })
       if ($('.flip').getBoundingClientRect().top < 0) $('#deck').scrollIntoView()
       break
     }
@@ -244,6 +251,7 @@ async function init() {
   terms = course.glossary
   state = restore()
   preferences()
+  setupVisuals()
   document.addEventListener('click', onClick)
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return
@@ -273,7 +281,7 @@ async function init() {
   }, 30000)
   route()
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js')
+    navigator.serviceWorker.register('/sw.js', { type: 'module' })
       .then(() => navigator.serviceWorker.ready)
       .then(() => { cached = true; cacheStatus() })
       .catch(() => { cacheStatus() })

@@ -84,6 +84,7 @@ import app.marain.learn.data.ProgressEngine
 import app.marain.learn.data.model.GlossaryTerm
 import app.marain.learn.ui.components.EditorialProgressBar
 import app.marain.learn.ui.components.TactileButton
+import app.marain.learn.ui.components.VisualExample
 import app.marain.learn.ui.components.categoryDisplayLabel
 import app.marain.learn.ui.components.rememberMarkdown
 import app.marain.learn.ui.theme.LocalMarainColors
@@ -592,6 +593,7 @@ private fun FlashcardsDeckView(
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurface,
               )
+              VisualExample(term.visual)
 
               Row(
                 modifier = Modifier
@@ -821,6 +823,7 @@ private fun EditorialPhraseCard(
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           HorizontalDivider(thickness = 1.dp, color = marain.hairlineDivider)
+          VisualExample(term.visual)
           Row(
             modifier = Modifier
               .fillMaxWidth()

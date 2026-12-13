@@ -100,6 +100,9 @@ android {
   }
 
   sourceSets {
+    getByName("main") {
+      assets.directories.add("../../../packages/curriculum/public")
+    }
     getByName("test") {
       resources.directories.add("src/main/assets")
     }

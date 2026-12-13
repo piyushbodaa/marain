@@ -41,6 +41,7 @@ class CurriculumParsingTest {
 
     val validCategories = setOf("foundations", "tokens", "money", "agents", "cli", "building")
     curriculum.glossary.forEach { term ->
+      assertEquals("Missing illustration for ${term.id}", term.id, term.visual?.id)
       assertTrue("Glossary term missing title: ${term.id}", term.term.isNotBlank())
       assertTrue("Glossary term missing shortDef: ${term.id}", term.shortDef.isNotBlank())
       assertTrue("Glossary term missing analogy: ${term.id}", term.analogy.isNotBlank())
@@ -109,6 +110,7 @@ class CurriculumParsingTest {
 
       val seenChapterNumbersInModule = mutableSetOf<Int>()
       module.chapters.forEachIndexed { chIdx, chapter ->
+        assertNotNull("Missing illustration for ${chapter.id}", chapter.visual)
         assertTrue("Duplicate chapter id: ${chapter.id}", seenChapterIds.add(chapter.id))
         assertTrue(
           "Duplicate chapter number ${chapter.number} in ${module.id}",

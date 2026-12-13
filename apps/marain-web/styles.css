@@ -126,8 +126,8 @@ footer a:hover,.policy a { color: var(--brand); text-decoration: underline; text
   position: absolute;
   inset: 0;
   z-index: -1;
-  background: linear-gradient(90deg, #e6f2e9 0%, #e6f2e9 20%, #e6f2e9c9 37%, transparent 59%),
-    url(/art/trail.webp) no-repeat right bottom / auto 100%;
+  background: linear-gradient(90deg, #e6f2e9 43%, #e6f2e9ec 49%, transparent 67%),
+    url(/art/workspace.webp) no-repeat right 53% / 54% auto;
 }
 .hero-text { width: 56% }
 .hero h1 { font-size: clamp(2rem, 3.55vw, 2.95rem); margin-block: 14px 10px; line-height: 1.14; letter-spacing: -.048em }
@@ -140,7 +140,7 @@ footer a:hover,.policy a { color: var(--brand); text-decoration: underline; text
 .hero .text-btn { color: #205844; font-size: .89rem }
 :root[data-theme=dark] .hero { background: #193d33; color: var(--text) }
 :root[data-theme=dark] .hero::before {
-  background-image: linear-gradient(90deg, #193d33 0%, #193d33 37%, #193d33cc 49%, #193d3333 70%), url(/art/trail.webp);
+  background-image: linear-gradient(90deg, #193d33 43%, #193d33ec 49%, #193d3329 69%), url(/art/workspace.webp);
 }
 :root[data-theme=dark] .hero p { color: #deece5 }
 :root[data-theme=dark] .hero :is(.level,.text-btn) { color: #bcf2d8 }
@@ -206,7 +206,7 @@ i { display: inline-block; background: currentColor; border-radius: 50%; height:
 .active .day-dot { background: var(--button); color: var(--button-ink) }
 .quick { background: color-mix(in srgb, var(--honey) 67%, var(--surface)); border-color: color-mix(in srgb, var(--gold) 13%, var(--surface)); padding-bottom: 17px }
 .quick p { max-width: 66%; margin-block: 9px; font-size: .93rem; color: var(--soft) }
-.quick img { float: right; width: 39%; height: auto; margin: 0 -8px 0 0 }
+.quick > .cards { float: right; margin: 8px 6px; color: var(--gold); stroke-width: 1.25 }
 .quick .text-btn { font-size: .89rem }
 .offline { display: flex; align-items: center; gap: 8px; justify-content: center; color: var(--muted); font-size: .8rem }
 
@@ -214,7 +214,7 @@ i { display: inline-block; background: currentColor; border-radius: 50%; height:
 /* Lessons, progress and appearance */
 .page-title { margin-block: 12px 28px; position: relative }
 .page-title p { margin-top: 6px }
-.page-title img { position: absolute; right: 0; bottom: -6px }
+.page-title > .cards { position: absolute; right: 6px; top: 10px; color: var(--brand); stroke-width: 1.25 }
 .empty { text-align: center; padding: 68px 18px; display: grid; justify-items: center; gap: 18px }
 .empty p { margin: -5px 0 8px }
 .reader { max-width: 715px; padding-bottom: 12px }
@@ -300,11 +300,16 @@ label.search:focus-within { border-color: var(--brand) }
 label.search input { height: 52px; min-width: 0; width: 100%; color: var(--text); outline: 0 }
 label.search input::placeholder { color: var(--muted) }
 .muted { font-size: .85rem; margin: 18px 0 12px; color: var(--muted) }
-.term { margin-bottom: 12px; padding: 0 }
+.term { margin-bottom: 12px; padding: 0; scroll-margin-top: 16px }
 .term summary { padding: 20px var(--inset); display: flex; justify-content: space-between; align-items: center; color: var(--soft); gap: 16px; font-size: var(--body-size); font-weight: 400; border-radius: var(--radius) }
 .term summary strong { display: block; font: 700 1.25em/1.35 var(--serif); letter-spacing: -.025em; color: var(--text); margin-bottom: 6px }
 .term summary small { font: 700 .75rem Jakarta, sans-serif; letter-spacing: 0; color: var(--brand); margin-left: 8px }
-.definition { font-size: var(--body-size); display: grid; gap: 10px; margin: 18px 0 12px; font-weight: 400 }
+.term summary > span:first-child { overflow-wrap: anywhere }
+.term-preview { flex: none; margin-left: auto; position: relative }
+.term-preview img { display: block; border-radius: 7px; outline: 1px solid #1630211a }
+.term-preview .play { position: absolute; bottom: 4px; right: 4px; color: white; background: #112b23de; border-radius: 50%; padding: 3px }
+.term[open] .term-preview { display: none }
+.definition { font-size: var(--body-size); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 18px 0 12px; font-weight: 400; overflow-wrap: anywhere }
 .definition > span { padding: 16px; background: var(--mint); border-radius: 12px }
 .definition > span + span { background: var(--honey) }
 .definition b { display: block; color: var(--brand); font-size: .83rem; margin-bottom: 4px }
@@ -316,11 +321,66 @@ label.search input::placeholder { color: var(--muted) }
 .flip { width: 100%; display: flex; flex-direction: column; align-items: center; text-align: center; justify-content: space-between; min-height: clamp(300px, 38vh, 450px); margin: 20px 0; gap: 14px; font-size: var(--body-size); user-select: text }
 .flip > strong { font: 700 2.1em/1.25 var(--serif); letter-spacing: -.04em; color: var(--brand); overflow-wrap: anywhere; max-width: 100% }
 .flip:hover { border-color: var(--brand) }
+.flip { position: relative; isolation: isolate }
+.flip .definition { width: 100% }
+.flip > button::after { content: ""; position: absolute; inset: 0; border-radius: var(--radius) }
+.flip > button:focus-visible { outline: none }
+.flip > button:focus-visible::after { outline: 3px solid #cc8719; outline-offset: 3px }
 .flip.reverse { text-align: left; align-items: start; gap: 8px }
 .flip.reverse > strong { font-size: 1.5em }
 .flip.reverse .text-btn { align-self: center }
 .flash-actions { width: 100% }
 .flash-actions > button { flex: 1; padding-inline: 8px }
+
+/* Screenshots and optional recordings */
+.visual { width: 100%; margin: 0 0 4px; position: relative; z-index: 1; border: 1px solid var(--line); border-radius: 13px; background: var(--surface); color: var(--text); text-align: left; container-type: inline-size }
+.visual > :is(img,video) { display: block; width: 100%; height: auto; aspect-ratio: 2; border-radius: 12px 12px 0 0 }
+.visual video { background: #142326 }
+.visual figcaption { display: flex; align-items: center; gap: 10px; padding: 8px 10px 8px 16px; font-size: .89rem; line-height: 1.45; font-weight: 600 }
+.visual figcaption > span:first-child { flex: 1; text-wrap: pretty }
+.visual .capture-source { display: block; width: fit-content; position: relative; z-index: 1; margin-top: 3px; font-size: .79rem; color: var(--brand); font-weight: 500 }
+.visual a.capture-source { text-decoration: underline; text-underline-offset: 3px }
+.visual [data-zoom] { width: 38px; height: 38px; color: var(--brand) }
+.play-demo { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 6px 14px; border-radius: 10px; background: var(--button); color: var(--button-ink); font-size: .84rem; font-weight: 700 }
+.play-demo span { font-weight: 500; margin-left: 2px }
+.play-demo:hover { background: var(--hover) }
+.play-demo::before,.visual:not(:has(.play-demo, video)) [data-zoom]::before { content: ""; position: absolute; inset: 0; border-radius: 13px }
+.visual:has(.play-demo) [data-zoom] { position: relative }
+.visual:not(:has(.play-demo, video)) [data-zoom]::before { cursor: zoom-in }
+.visual:has(video[controls]) .play-demo::before { display: none }
+.visual video + figcaption input { position: relative; flex: 1; width: 0; min-width: 42px; height: 40px; accent-color: var(--brand); cursor: pointer }
+.visual video + figcaption span:last-of-type { font-size: .8rem; font-variant-numeric: tabular-nums; white-space: nowrap }
+.visual video + figcaption .play-demo { width: 98px; flex: none; padding-inline: 6px }
+.visual:fullscreen { display: flex; flex-direction: column; border-radius: 0; border: 0 }
+.visual:fullscreen video { flex: 1; min-height: 0; object-fit: contain; border-radius: 0; background: #101b1c }
+.image-dialog { width: min(96vw, 1280px, 156dvh); max-width: none; padding: 0; border: 0; border-radius: 12px }
+.image-dialog::backdrop { background: #071912cf }
+.image-actions { display: flex; justify-content: space-between; align-items: center; padding-inline: 16px 6px }
+.image-actions .icon-btn { margin-left: auto }
+.image-viewport { overflow: auto; max-height: 66dvh }
+.image-dialog img { display: block; width: 100%; height: auto }
+.image-viewport.actual-size img { width: 1280px }
+.image-dialog p { padding: 16px 20px }
+.prose .visual { margin-block: 1.4em }
+.review-example { margin: 12px 0 16px }
+.review-example summary { display: flex; align-items: center; gap: 7px; font-size: .9rem; min-height: 40px; font-weight: 700 }
+.review-example .visual { margin-top: 8px }
+@container (max-width: 490px) {
+  .visual figcaption { gap: 6px; padding: 6px 8px 6px 12px; font-size: .82rem }
+  .visual:has(.play-demo) figcaption { flex-wrap: wrap; padding-block: 10px }
+  .visual:has(.play-demo) figcaption > span:first-child { flex-basis: 100% }
+  .visual .play-demo { flex: 1 }
+  .visual video + figcaption .play-demo { width: 78px; gap: 3px; font-size: .77rem }
+  .visual video + figcaption span:last-of-type { font-size: .73rem }
+}
+@container (min-width: 491px) {
+  .visual:has(video) figcaption { flex-wrap: wrap }
+  .visual video + figcaption > span:first-child { flex-basis: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px }
+  .visual video + figcaption .capture-source { flex: none; max-width: 42%; margin-top: 0 }
+}
+@container (max-width: 278px) {
+  .visual video + figcaption span:last-of-type { display: none }
+}
 
 /* Practice checks */
 .quiz { max-width: 700px; font-size: var(--body-size) }
@@ -370,7 +430,7 @@ label.search input::placeholder { color: var(--muted) }
   .dashboard { gap: 22px }
   .stats { gap: 12px; padding-right: 14px; margin-right: 6px }
   .hero { min-height: 270px; padding: 30px 3.8% }
-  .hero::before { background-size: 100% 100%, 86% 100% }
+  .hero::before { background-size: 100% 100%, max(54%, 460px) auto }
   .hero p { max-width: 395px; font-size: .96rem }
   .lesson-row a { gap: 18px }
   .lesson-row + .lesson-row::after { left: 60px }
@@ -383,14 +443,13 @@ label.search input::placeholder { color: var(--muted) }
   .daily img { width: 26px; height: 26px }
   .day-dot { width: 26px; height: 26px }
   .goal-xp { font-size: .81rem }
-  .quick img { width: 36% }
   .quick p { font-size: .85rem }
   .quick .text-btn { min-height: 32px }
   .unit-count span { display: none }
   .unit summary { gap: 12px }
   .hero-actions { gap: 16px }
   .hero h1 { font-size: 2.08rem }
-  .hero::before { background-image: linear-gradient(90deg, #e6f2e9 0%, #e6f2e9 26%, #e6f2e9cc 42%, transparent 65%), url(/art/trail.webp) }
+  .hero::before { background-position: 0 0, 122% center }
   .hero p { max-width: 350px }
   .head-inner { gap: 12px }
   nav { gap: 14px }
@@ -464,18 +523,18 @@ label.search input::placeholder { color: var(--muted) }
   .brand { font-size: 1.57rem }
   .brand img { width: 31px; height: 31px }
   .stats { padding-right: 11px; gap: 12px; margin-right: 3px }
-  .hero { align-items: start; padding: 23px 22px calc(clamp(162px, 39vw, 212px) - 6px); border-radius: 19px; background: #dcefe3 }
+  .hero { align-items: start; padding: 23px 22px calc(clamp(162px, 39vw, 212px) + 8px); border-radius: 19px; background: #dcefe3 }
   .hero::before {
-    background-image: linear-gradient(180deg, #dcefe3, transparent 15%), url(/art/trail.webp);
+    background-image: linear-gradient(180deg, #dcefe3, transparent 15%), url(/art/workspace.webp);
     inset: auto 0 0 0;
     height: clamp(162px, 39vw, 212px);
-    background-size: 100% 100%, auto 100%;
+    background-size: 100% 100%, cover;
     background-repeat: no-repeat;
-    background-position: right bottom;
+    background-position: center;
   }
   .hero-text { width: 100% }
   :root[data-theme=dark] .hero::before {
-    background-image: linear-gradient(180deg, #193d33, #193d3333 30%), url(/art/trail.webp);
+    background-image: linear-gradient(180deg, #193d33, #193d3333 30%), url(/art/workspace.webp);
   }
   .hero h1 { margin: 12px 0; max-width: none; font-size: clamp(1.9rem, 6vw, 2.18rem); text-wrap: balance }
   .hero p { max-width: 410px; line-height: 1.5 }
@@ -507,7 +566,6 @@ label.search input::placeholder { color: var(--muted) }
   .lesson-row .bookmark { margin-right: -10px }
   .rail { grid-template-columns: 1fr }
   .day-dot { width: 30px; height: 30px }
-  .quick img { width: 115px; margin: -5px 0 0 }
   .quick p { font-size: .91rem }
   .reader-bar { margin-top: -14px }
   .reader h1,.policy h1,.results h1 { font-size: 1.82rem }
@@ -531,7 +589,14 @@ label.search input::placeholder { color: var(--muted) }
   .search input { font-size: 1rem }
   .term summary { font-size: calc(var(--body-size) * .92) }
   .term summary strong { font-size: 1.17em }
-  .book-page img { width: 80px; height: 80px }
+  .book-page .page-title .cards { width: 42px; height: 42px }
+  .term summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 10px }
+  .term summary > span:first-child { display: contents }
+  .term summary strong { margin: 0 }
+  .term-description { grid-column: 1 / -1; grid-row: 2 }
+  .term-preview img { width: clamp(64px, 19vw, 98px); height: auto }
+  .term-preview .play { width: 16px; height: 16px; right: 2px; bottom: 2px }
+  .term[open] summary { grid-template-columns: minmax(0,1fr) auto }
   .book-page .page-title { padding-right: 75px }
   .page-title p { font-size: .88rem }
   .flash-actions button { font-size: .87rem; gap: 4px }
@@ -562,7 +627,6 @@ label.search input::placeholder { color: var(--muted) }
   .brand { font-size: 1.25rem; gap: 4px }
   .path-heading span { font-size: .67rem }
   .path-heading h2 { font-size: 1.14rem }
-  .quick img { width: 90px }
   .stats { gap: 4px; padding-right: 5px }
 }
 @media (prefers-reduced-motion: reduce) {

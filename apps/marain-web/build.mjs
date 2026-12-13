@@ -9,6 +9,7 @@ for (const asset of ['index.html', 'privacy.html', '404.html', 'art', 'fonts', '
   cpSync(asset, `dist/${asset}`, { recursive: true })
 }
 const { modules, glossary } = JSON.parse(readFileSync('../../packages/curriculum/dist/curriculum.json'))
+cpSync('../../packages/curriculum/public/media', 'dist/media', { recursive: true })
 writeFileSync('dist/curriculum.json', JSON.stringify({ modules, glossary }))
 
 // Derive both the offline inventory and cache name from this specific build.

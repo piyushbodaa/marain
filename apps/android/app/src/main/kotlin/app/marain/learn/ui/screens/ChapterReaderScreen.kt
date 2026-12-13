@@ -76,6 +76,7 @@ import app.marain.learn.data.model.Chapter
 import app.marain.learn.data.model.Curriculum
 import app.marain.learn.data.model.CurriculumModule
 import app.marain.learn.ui.components.GlossaryTermBottomSheet
+import app.marain.learn.ui.components.VisualExample
 import app.marain.learn.ui.components.ReadingAppearanceBottomSheet
 import app.marain.learn.ui.components.RichMarkdownBody
 import app.marain.learn.ui.components.TactileButton
@@ -242,6 +243,8 @@ fun ChapterReaderScreen(
         )
       }
 
+      VisualExample(chapter.visual)
+
       // Editorial Left-Bar Pull-Quote for Everyday Analogy
       Row(
         modifier = Modifier
@@ -301,6 +304,8 @@ fun ChapterReaderScreen(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurface,
           )
+
+          VisualExample(section.visual)
 
           section.callout?.let { callout ->
             Spacer(modifier = Modifier.height(2.dp))

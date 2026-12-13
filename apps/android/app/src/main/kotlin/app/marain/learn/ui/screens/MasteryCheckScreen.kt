@@ -80,6 +80,7 @@ import app.marain.learn.data.model.CurriculumModule
 import app.marain.learn.data.model.QuizQuestion
 import app.marain.learn.ui.components.ResultMetricCell
 import app.marain.learn.ui.components.TactileButton
+import app.marain.learn.ui.components.VisualExample
 import app.marain.learn.ui.components.TactileOptionCard
 import app.marain.learn.ui.components.rememberMarkdown
 import app.marain.learn.ui.theme.LocalMarainColors
@@ -424,7 +425,7 @@ fun MasteryCheckScreen(
                   )
                 }
 
-                Box(
+                Column(
                   modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(max = 180.dp)
@@ -435,6 +436,7 @@ fun MasteryCheckScreen(
                     style = MaterialTheme.typography.bodyMedium,
                     color = bannerInk,
                   )
+                  if (!feedback.isCorrect) VisualExample(question.visual, review = true)
                 }
 
                 TactileButton(
@@ -783,6 +785,7 @@ internal fun MasteryCheckResultScreen(
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                VisualExample(missed.visual, review = true)
               }
             }
           }

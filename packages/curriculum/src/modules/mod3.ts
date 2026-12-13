@@ -1,3 +1,4 @@
+import { visuals } from '../visuals.ts';
 import type { CurriculumModule } from '../schema.ts';
 
 export const MODULE_3: CurriculumModule = {
@@ -12,6 +13,7 @@ export const MODULE_3: CurriculumModule = {
   chapters: [
     {
       id: 'ch-3-1',
+      visual: visuals['ai-credits'],
       moduleId: 'mod-3-credits-keys',
       number: 1,
       title: 'Chat Subscriptions vs. Pay-As-You-Go AI Credits',
@@ -35,6 +37,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           heading: 'When a subscription wins vs. when API billing wins',
+          visual: visuals['token-pricing'],
           body: 'Choose a **monthly chat subscription** when:\n• You chat casually every day in the browser or phone app.\n• You want zero setup, built-in web search, voice mode, and predictable flat monthly pricing.\n\nChoose **pay-as-you-go API billing** when:\n• You use AI sporadically and do not want a recurring $20 bill.\n• You want to plug AI into your own backends, automations, or trusted local developer tools.\n• You want freedom to swap between Gemini, Claude, and GPT as needed.',
           callout: {
             type: 'warning',
@@ -62,6 +65,7 @@ export const MODULE_3: CurriculumModule = {
       quiz: [
         {
           id: 'q-3-1-1',
+          visual: visuals['token-pricing'],
           type: 'multiple_choice',
           question: 'How does pay-as-you-go AI API billing typically calculate what you owe?',
           options: [
@@ -76,6 +80,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-1-2',
+          visual: visuals['ai-credits'],
           type: 'true_false',
           question:
             'Paying $20/month for a consumer chat website automatically includes unlimited free API credits for external apps you build.',
@@ -86,6 +91,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-1-3',
+          visual: visuals['rate-limit'],
           type: 'spot_mistake',
           question:
             'Rohan sets a $5 budget alert on his postpaid Google Cloud billing account and assumes Google will automatically shut off his Gemini API requests at $5.00. What did he misunderstand?',
@@ -103,6 +109,7 @@ export const MODULE_3: CurriculumModule = {
     },
     {
       id: 'ch-3-2',
+      visual: visuals['api'],
       moduleId: 'mod-3-credits-keys',
       number: 2,
       title: 'What Is an API & an API Key? (The Waiter and the Pass)',
@@ -126,6 +133,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           heading: 'Scoping keys and thinking carefully about BYOK',
+          visual: visuals['api-key'],
           body: 'When you click **"Create API Key"** in a provider console, it generates a random secret string (`sk-...` or `AIza...`) and shows it **only once**. Save it straight into a password manager or OS keychain—never in sticky notes, screenshots, or chat threads.\n\nSome local developer tools support **BYOK (Bring Your Own Key)** so you pay wholesale token rates instead of a markup. Before pasting a key into ANY third-party app, verify you trust its publisher, never paste an org-wide admin key, and mint a **dedicated, least-privilege key scoped to one project** (with minimum model permissions and tight spend/rate limits).',
           callout: {
             type: 'warning',
@@ -135,6 +143,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           heading: 'Create per-project keys, rotate them, and revoke fast',
+          visual: visuals['project-keys'],
           body: 'Good news: an API key is replaceable! Create separate labeled keys for each project (such as `recipe-backend-dev` and `notes-cli`), give each key only the permissions it actually needs, and revoke keys you stop using.\n\nIf you ever suspect a key leaked, click **Revoke / Delete** immediately in the provider console to shut it off worldwide, check your usage log for unauthorized calls, and mint a fresh replacement.',
           callout: {
             type: 'tip',
@@ -153,6 +162,7 @@ export const MODULE_3: CurriculumModule = {
       quiz: [
         {
           id: 'q-3-2-1',
+          visual: visuals['project-keys'],
           type: 'multiple_choice',
           question: 'Why should you create a separate, minimally scoped API key for each project instead of reusing one organization-wide admin key?',
           options: [
@@ -167,6 +177,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-2-2',
+          visual: visuals['project-keys'],
           type: 'true_false',
           question:
             'If you accidentally share an API key in a screenshot, you have to delete your entire account because API keys can never be revoked.',
@@ -177,6 +188,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-2-3',
+          visual: visuals['project-keys'],
           type: 'spot_mistake',
           question:
             'Jamie pastes a live error snippet including `Authorization: Bearer sk-proj-9482a...` into a public forum AND into a consumer AI chat to debug it. What is the critical error?',
@@ -194,6 +206,7 @@ export const MODULE_3: CurriculumModule = {
     },
     {
       id: 'ch-3-3',
+      visual: visuals['env-file'],
       moduleId: 'mod-3-credits-keys',
       number: 3,
       title: 'Keeping API Keys Safe: `.env` Truths, Frontends & Limits',
@@ -217,6 +230,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           heading: 'Golden Rule #2: What `.env` and `.gitignore` do—and do NOT do',
+          visual: visuals['gitignore'],
           body: 'Using `.env` alongside `.gitignore` separates local server secrets from shared code, as long as you know their real boundaries:\n\n• **`.env` is plain, unencrypted text on disk**: It keeps secrets out of source code, NOT hidden from malicious scripts, zip backups, or AI agents reading your folder.\n• **`.gitignore` only ignores UNTRACKED files**: Add `.env` to `.gitignore` *before* your first `git add`. If you already committed `.env` once, adding `.gitignore` later does NOT erase it from Git history!\n• **Share `.env.example` instead**: Commit a harmless template like `OPENAI_API_KEY=your-key-here` with zero real values.',
           callout: {
             type: 'example',
@@ -226,6 +240,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           heading: 'Golden Rule #3: Layer your spending controls—never rely on one switch',
+          visual: visuals['rate-limit'],
           body: 'Billing safeguards work best in layers because provider metering can lag by several minutes during fast loops:\n\n1. **Prepaid balance + auto-reload OFF** (where offered, such as OpenAI/Anthropic) plus workspace monthly spend limits.\n2. **Hard API request/token quotas** (essential on postpaid Google Cloud, where budget alerts do NOT stop spend!).\n3. **Code-level seatbelts**: set sensible `max_tokens` limits and cap retry loops in your own code so a bug stops after 3 tries instead of 3,000.',
           callout: {
             type: 'tip',
@@ -244,6 +259,7 @@ export const MODULE_3: CurriculumModule = {
       quiz: [
         {
           id: 'q-3-3-1',
+          visual: visuals['api-key'],
           type: 'multiple_choice',
           question: 'A developer stores `VITE_OPENAI_API_KEY=sk-...` inside a git-ignored `.env` file and reads it directly in a public React browser app. Is the key safe from visitors?',
           options: [
@@ -258,6 +274,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-3-2',
+          visual: visuals['env-file'],
           type: 'true_false',
           question:
             'A `.env` file automatically encrypts your API keys on disk so no local program or AI agent with folder access can read them.',
@@ -268,6 +285,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-3-3',
+          visual: visuals['project-keys'],
           type: 'spot_mistake',
           question:
             'Neha accidentally committed `.env` with her live API key to a public GitHub repo. She adds `.env` to `.gitignore`, deletes the key in a new commit, and stops there. What critical step did she skip?',
@@ -285,6 +303,7 @@ export const MODULE_3: CurriculumModule = {
     },
     {
       id: 'ch-3-4',
+      visual: visuals['token-pricing'],
       moduleId: 'mod-3-credits-keys',
       number: 4,
       title: 'Reading Token Pricing & Free Local Models Like Ollama',
@@ -317,6 +336,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           heading: 'Free & Private: running local models with Ollama',
+          visual: visuals['local-model'],
           body: 'What if you want zero cloud bills, zero API keys, and full offline privacy? Tools like **Ollama** make running open-weights models on your own computer straightforward.\n\nAfter installing Ollama from its official site, one command—like `ollama run llama3.2` or `ollama run qwen2.5`—downloads a compact model onto your drive. From then on, it runs offline for $0! Compact 3B–8B models run smoothly on everyday laptops with 8–16 GB RAM, while larger models benefit from more memory or a dedicated GPU.',
           callout: {
             type: 'myth',
@@ -335,6 +355,7 @@ export const MODULE_3: CurriculumModule = {
       quiz: [
         {
           id: 'q-3-4-1',
+          visual: visuals['token-pricing'],
           type: 'multiple_choice',
           question: 'Why are output tokens almost always priced higher than input tokens on AI APIs?',
           options: [
@@ -349,6 +370,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-4-2',
+          visual: visuals['local-model'],
           type: 'true_false',
           question:
             'Running a local open-weights model through Ollama requires paying per-token API fees to OpenAI.',
@@ -359,6 +381,7 @@ export const MODULE_3: CurriculumModule = {
         },
         {
           id: 'q-3-4-3',
+          visual: visuals['token-pricing'],
           type: 'spot_mistake',
           question:
             'Tariq sees a model priced at "$1.00 per 1M input tokens" and closes the tab thinking "I cannot afford $1 every time I send a message!" What did he misread?',
@@ -385,6 +408,7 @@ export const MODULE_3: CurriculumModule = {
     questions: [
       {
         id: 'mc-3-q1',
+        visual: visuals['rate-limit'],
         type: 'spot_mistake',
         question: 'A beginner switches Gemini API to a paid Google Cloud billing account and sets a "$5 monthly budget" thinking traffic will stop automatically at $5.00. What is the danger?',
         options: [
@@ -399,6 +423,7 @@ export const MODULE_3: CurriculumModule = {
       },
       {
         id: 'mc-3-q2',
+        visual: visuals['api-key'],
         type: 'multiple_choice',
         question: 'You want a public website where visitors click "Summarize" and call your paid AI API. Where must your secret API key live?',
         options: [
@@ -413,6 +438,7 @@ export const MODULE_3: CurriculumModule = {
       },
       {
         id: 'mc-3-q3',
+        visual: visuals['gitignore'],
         type: 'multiple_choice',
         question: 'Before pushing a side project to GitHub, you want to verify no API keys leaked into your code. Which approach is safest?',
         options: [
@@ -427,6 +453,7 @@ export const MODULE_3: CurriculumModule = {
       },
       {
         id: 'mc-3-q4',
+        visual: visuals['project-keys'],
         type: 'spot_mistake',
         question: 'Maya creates one organization-wide admin API key and pastes it into four different personal apps and a random free online "BYOK prompt tester." What best practice did she violate?',
         options: [

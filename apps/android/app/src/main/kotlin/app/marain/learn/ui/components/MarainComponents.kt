@@ -574,6 +574,8 @@ fun GlossaryTermBottomSheet(
         color = MaterialTheme.colorScheme.onSurface,
       )
 
+      VisualExample(term.visual)
+
       // Editorial left-bar Everyday Analogy
       Row(
         modifier = Modifier

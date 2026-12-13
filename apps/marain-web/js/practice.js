@@ -2,6 +2,7 @@ import { icon } from './icons.js'
 import { grade, nextStep, passed, percent, questions, rank, required, unitCount } from './engine.js'
 import { inline, pad } from './ui.js'
 import { destination } from './learn.js'
+import { reviewExample } from './visual.js'
 
 export function newCheck() {
   return { answers: [], choice: null, checked: false, result: null }
@@ -43,6 +44,7 @@ export function practice(state, units, unit, chapter, attempt) {
       <h2>${icon(right ? 'check' : 'info')} ${right ? run > 1 ? `Correct · ${run} in a row` : 'Correct!' :
         `The answer is ${String.fromCharCode(65 + q.correctIndex)}`}</h2>
       <p>${inline(q.explanation)}</p>
+      ${right ? '' : reviewExample(q)}
       <button class="primary" data-action="advance">${index + 1 === total ? 'See results' : 'Continue'} ${icon('arrow')}</button>
     </div>` : `<div class="row verify">
       <span>${required(item)} of ${total} to pass</span>
@@ -89,7 +91,8 @@ function summary(state, units, unit, chapter, result, answers, exit) {
     </div>
     ${missed.length ? `<h2>Review missed questions</h2>${missed.map(q =>
       `<div class="panel review"><h3>${inline(q.question)}</h3>
-      <p><b>${icon('check', 16)} ${inline(q.options[q.correctIndex])}</b></p><p>${inline(q.explanation)}</p></div>`).join('')}` : ''}
+      <p><b>${icon('check', 16)} ${inline(q.options[q.correctIndex])}</b></p><p>${inline(q.explanation)}</p>
+      ${reviewExample(q)}</div>`).join('')}` : ''}
     <a href="#learn" class="text-btn">${icon('back')} Learning path</a>
   </section>`
 }

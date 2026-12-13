@@ -13,7 +13,17 @@ export interface SectionCallout {
   body: string;
 }
 
+export interface Visual {
+  id: string;
+  source: string;
+  reference?: string;
+  caption: string;
+  alt: string;
+  seconds?: number;
+}
+
 export interface ChapterSection {
+  visual?: Visual;
   heading: string;
   body: string;
   callout?: SectionCallout | null;
@@ -22,6 +32,7 @@ export interface ChapterSection {
 export type QuizQuestionType = 'multiple_choice' | 'true_false' | 'spot_mistake';
 
 export interface QuizQuestion {
+  visual?: Visual;
   id: string;
   type: QuizQuestionType;
   question: string;
@@ -41,6 +52,7 @@ export interface MasteryCheck {
 }
 
 export interface Chapter {
+  visual: Visual;
   id: string;
   moduleId: string;
   number: number;
@@ -78,6 +90,7 @@ export type GlossaryCategory =
   | 'building';
 
 export interface GlossaryTerm {
+  visual: Visual;
   id: string;
   term: string;
   shortDef: string;

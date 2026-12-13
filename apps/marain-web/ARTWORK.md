@@ -1,25 +1,67 @@
-# Marain web artwork
+# Marain media and capture notes
 
-The built-in imagegen tool produced the two illustrations below. WebP exports keep the offline download small. The social preview combines the trail illustration with the web wordmark and course details.
+The [curriculum catalog](../../packages/curriculum/src/visuals.ts) identifies each tool, what happened on screen, and the relevant product page or documentation. The [media directory](../../packages/curriculum/public/media) contains the 60 WebP screenshots and 52 silent MP4 screen recordings shared by the three apps. The captures were collected on 13 December 2026. Product versions, pricing, model responses and usage counters can change.
 
-## Course cover
+## How the examples were recorded
 
-Saved as `apps/marain-web/art/trail.webp` with an opaque background.
+Playwright drove Chromium in clean profiles, entered example inputs, captured screenshots and recorded the running programs. The shell sessions used [ttyd](https://github.com/tsl0922/ttyd) 1.7.7, a browser terminal connected to Bash with an isolated home directory. The recordings show the programs’ own output. Test data and project files were created for these lessons. All playback uses local media. The optional links under each example lead to a tool, documentation or a fact-check.
 
-```text
-Use case: illustration-story
-Asset type: ultra-wide seamless landscape illustration for a learning app masthead, art only, no text.
-Create a gorgeous panoramic 3:1 hand illustrated travel poster. A charming original small companion robot hikes along a winding pale buttercream trail across a mountain ridge, toward a lone small ivory observatory with an orange copper dome on the crest of a tall pine-covered hill at the far right. In the middle distance, a still misty alpine lake, rolling hills receding into the haze, high rugged mint-teal mountains, tiny flying birds and a warm round golden amber sun. A few delicate horizontal ivory cloud wisps. Dark conifer trees on the far right. Include small ochre wild flowers beside the trail.
-The hero is a very readable friendly retro-futuristic little robot shown mid-stride from the back in three-quarter view looking to the right at the distant observatory, a bit of its glossy near-black faceplate and bright little cyan eyes visible. Round square ivory enamel head with one tiny antenna, charming little mechanical legs and arms, a burnt orange rucksack and a bright orange neckerchief blowing in the wind to the left. Place the robot at 64% of the full image width, in the foreground, its full body fills 52% of the height. The observatory at 88% width and sun at 76% width, all three distinct. The curving path and flowers bleed all the way off the bottom edge.
-Composition critical: a strongly right-weighted landscape. Reserve the entire left 38 percent of the image blank as plain very pale mint sky, near #e6f2eb, no details at all on that side. Landscape comes down diagonally toward bottom left until it disappears completely into the mist by about 37% width. All the activity and high contrast in the RIGHT half. Full bleed at bottom and right. Wide panoramic aspect ratio 3:1.
-Style: exquisite modern mid-century children's science book meets screen-printed vintage national parks poster. Flat layered cut-paper shapes with a limited palette of rich dark pine greens, muted teal, soft jade, pale mint, amber, orange and ivory. Light paper grain, subtle ink stipple shading, painterly fine details on the vegetation, stylized elegant shapes with crisp silhouettes, joyful and tranquil morning atmosphere. No black frame. No typography, no writing, no numbers, no labels, no UI, no watermarks, no border, no symbols, no photorealism or 3D render.
+| Examples | What was captured |
+| --- | --- |
+| Claude Code, workspace trust, permissions, commands | The installed Claude Code 2.1.346 in a disposable Git project. The [CLI recording](../../packages/curriculum/public/media/claude-code.mp4) launches the program and types a request. It ends before submission. The compaction example shows command discovery. The permissions example shows the project's actual Deny rules. |
+| MCP | Claude Code adds the official [filesystem server](https://github.com/modelcontextprotocol/servers/tree/main/src/filesystem) with access to the working directory, then checks the connection. |
+| Terminal, Git, environment variables, backup and errors | Bash, Git, Node.js, bat and zip operate on temporary files. The Git recordings show one change to the button color. The error recording runs a script containing a misspelled variable. |
+| HTML, CSS, JavaScript, product brief and MVP | A working bill splitter in Chromium and its project files. The calculator divides the entered total by the group size. |
+| State, storage and first visit | [TodoMVC](https://todomvc.com/examples/javascript-es6/dist/) and separate local Marain browser profiles. A bookmark survives a reload in the first profile. The second profile starts empty. |
+| Training and weights | [TensorFlow Playground](https://playground.tensorflow.org/) during training and on hover over a connection. The Python example fits and queries a scikit-learn decision tree on four page counts. |
+| Tokens and IDs | [Xenova’s Tokenizer Playground](https://huggingface.co/spaces/Xenova/the-tokenizer-playground) in its GPT-4 tokenizer setting. The separate local API recording uses Qwen, which produces different IDs for the same text. |
+| Language, context, tools and approvals | [Qwen2.5 0.5B Instruct](https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct-GGUF/tree/main) Q4_K_M with llama.cpp build 13171 and its Llama Chat interface. The time and runtime tools were invoked in disposable browser sessions. The local model command runs the same weights in [Ollama](https://docs.ollama.com/cli). |
+| Hallucination and verification | Qwen gave the wrong winner for the 1968 literature prize. The caption corrects the answer using the [Nobel Prize record](https://www.nobelprize.org/prizes/literature/1968/summary/). The lookup recording queries the [Nobel Prize API](https://api.nobelprize.org/2.1/nobelPrize/lit/1968). |
+| Multimodal input | [SmolVLM 256M Instruct](https://huggingface.co/ggml-org/SmolVLM-256M-Instruct-GGUF) Q8_0 with its vision projector answers a question about the desk photograph credited below. |
+| APIs, keys and limits | curl calls local llama.cpp servers and the [GitHub rate limit API](https://docs.github.com/en/rest/rate-limit/rate-limit). The key examples use two temporary keys recognized by a local server. Unsetting one variable removes it from that shell only. |
+| Pricing, credits, model tiers and downloads | Screenshots of [Claude pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Hugging Face billing](https://huggingface.co/docs/inference-providers/pricing), the [Ollama model list](https://ollama.com/library/qwen2.5) and Qwen’s model repository. Check the source for current prices. |
+| Deployment and server responses | curl reads the published Marain page and, in a separate recording, requests HTML and curriculum data from the local server. |
+
+### Reproducing the model measurements
+
+Start llama.cpp with the Qwen weights above and use its local completion endpoint. The terminal views show Python formatting the returned log probabilities and comparing sampled tokens. These measurements depend on the weights, tokenizer, sampling settings and runtime.
+
+```python
+import math
+import requests
+
+def completion(temperature, seed=0):
+    response = requests.post("http://127.0.0.1:18942/completion", json={
+        "prompt": "Peanut butter and", "n_predict": 1, "n_probs": 5,
+        "temperature": temperature, "seed": seed,
+    }, timeout=30)
+    response.raise_for_status()
+    return response.json()
+
+for item in completion(0)["completion_probabilities"][0]["top_logprobs"]:
+    print(item["token"], format(math.exp(item["logprob"]), ".1%"))
+
+for temperature in (0, 1):
+    print(temperature, [completion(temperature, seed)["content"] for seed in range(4)])
 ```
 
-## Flashcards
+## Photography and third-party credits
 
-Saved as `apps/marain-web/art/cards.webp` with transparency.
+- [Christopher Gower’s desk photograph](https://unsplash.com/photos/a-macbook-with-lines-of-code-on-its-screen-on-a-busy-desk-m_HRfLhgABo), published under the [Unsplash License](https://unsplash.com/license), appears on the course cover, the social preview and in the vision model example.
+- The Device Mode screenshot comes from [Chrome for Developers](https://developer.chrome.com/docs/devtools/device-mode), Google, [original screenshot](https://developer.chrome.com/static/docs/devtools/device-mode/image/the-device-toolbar-ffe4a87bfd6fc.png), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). It was cropped to the toolbar and upper viewport, resized and converted to WebP.
+- Product names, interfaces and marks belong to their respective owners. The repository’s MIT license covers Marain's own code.
 
-```text
-Use case: illustration-story
-Create a single small isolated editorial spot illustration on a transparent background. Subject: a fan of THREE paper study flashcards slightly tilted at jaunty angles. The back card is rich golden amber, the middle card is teal, and the frontmost card is an ivory rectangle with rounded corners, tilted 14 degrees clockwise, bearing a large dark forest green four-point sparkle star with a tiny amber star beside it in the center. Tiny ochre decorative diamond-shaped sparkles floating in the air to the sides of the cards. A soft, small grounding shadow in warm ink below. Minimal airy bold silhouette very readable at 90 pixels. Style: gorgeous mid-century educational field guide illustration with subtle printed paper grain, a flat cut-paper screenprint texture with organic ink edges and precise hints of deep evergreen linework, bright warm limited colors like a vintage national park poster. Slight perspective, lots of charm and simplicity. Tight square framing to fit all three cards, clean isolated transparent cutout. Absolutely no writing, no words, no glyphs or numbers, no letters, no logos, no background scene, no background color, no frame.
+## Updating an example
+
+Record in a clean profile with disposable files and no personal credentials. Inspect the entire recording for sensitive information, failed loads and unrelated windows. Keep the interface and outputs intact. Use a frame or screenshot from the real program as the poster. Export a 1280 × 640 lossless WebP and, where useful, a silent 2:1 H.264 MP4 with YUV 4:2:0 and fast start. Record the rounded duration in seconds, source, reference and accessible description in the catalog.
+
+Run the following from the repository root.
+
+```sh
+npm run build:curriculum
+npm run sync:curriculum
+npm run test:curriculum
+npm run test:web
 ```
+
+Open `#phrasebook/claude-code` to check a recording, image enlargement and the source link. Repeat the playback check offline after the cache finishes installing.

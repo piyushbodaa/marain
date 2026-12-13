@@ -38,6 +38,7 @@ import {
 import { CHAPTER_READ_XP, QUIZ_PASS_THRESHOLD } from '../utils/progress';
 import { ModuleIcon } from '../utils/moduleIcons';
 import { InlineMarkdown, RichMarkdownBody } from '../utils/RichText';
+import { ReviewExample, VisualExample } from './VisualExample';
 
 interface LearnPageProps {
   curriculum: CurriculumData;
@@ -383,6 +384,7 @@ const ChapterQuiz: React.FC<ChapterQuizProps> = ({
           <p className="mt-1 opacity-95">
             <InlineMarkdown text={current.explanation} />
           </p>
+          {!isCorrect && current.visual && <ReviewExample example={current.visual} />}
         </div>
       )}
 
@@ -671,6 +673,7 @@ const UnitMasteryCheckView: React.FC<UnitMasteryCheckViewProps> = ({
               <p className="mt-1 opacity-95">
                 <InlineMarkdown text={current.explanation} />
               </p>
+              {!isCorrect && current.visual && <ReviewExample example={current.visual} />}
             </div>
           )}
 
@@ -886,6 +889,8 @@ export const LearnPage: React.FC<LearnPageProps> = ({
               )}
             </header>
 
+            <VisualExample key={chapter.id} example={chapter.visual} />
+
             {/* Highlighted Everyday Analogy Card */}
             {chapter.analogy && (
               <section className="rounded-3xl border border-amber-200/90 bg-gradient-to-br from-amber-50/90 via-[#FFFDF5] to-orange-50/60 p-6 shadow-sm dark:border-amber-900/60 dark:from-amber-950/40 dark:via-slate-900 dark:to-orange-950/30">
@@ -915,7 +920,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
                 const calloutStyle = sec.callout ? getCalloutStyle(sec.callout.type) : null;
                 return (
                   <section
-                    key={idx}
+                    key={`${chapter.id}-${idx}`}
                     className={
                       idx > 0 ? 'border-t border-slate-100 pt-6 dark:border-slate-800/80' : ''
                     }
@@ -928,6 +933,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
                       className="mt-3 space-y-3 text-[15.5px] leading-[1.8] text-slate-700 dark:text-slate-300"
                     />
 
+                    {sec.visual && <VisualExample example={sec.visual} />}
                     {sec.callout && calloutStyle && (
                       <div className={`mt-5 rounded-2xl border p-4 ${calloutStyle.container}`}>
                         <div className="flex flex-wrap items-center gap-2">
@@ -1091,7 +1097,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
               onClick={() => setActiveGlossaryModal(null)}
             >
               <div
-                className="w-full max-w-lg rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+                className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-700 dark:bg-slate-900"
                 onClick={(e) => e.stopPropagation()}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -1119,6 +1125,7 @@ export const LearnPage: React.FC<LearnPageProps> = ({
                 <p className="mt-3 text-sm leading-relaxed text-slate-700 dark:text-slate-300">
                   <InlineMarkdown text={activeGlossaryModal.shortDef} />
                 </p>
+                <VisualExample example={activeGlossaryModal.visual} />
 
                 <div className="mt-4 rounded-2xl border border-amber-200/80 bg-amber-50/70 p-3.5 text-sm dark:border-amber-900/60 dark:bg-amber-950/35">
                   <p className="text-[11px] font-bold uppercase tracking-wide text-amber-700 dark:text-amber-400">

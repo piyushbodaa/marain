@@ -31,13 +31,24 @@ export interface Callout {
   body: string;
 }
 
+export interface Visual {
+  id: string;
+  source: string;
+  reference?: string;
+  caption: string;
+  alt: string;
+  seconds?: number;
+}
+
 export interface ChapterSection {
+  visual?: Visual;
   heading: string;
   body: string;
   callout: Callout | null;
 }
 
 export interface QuizQuestion {
+  visual?: Visual;
   id: string;
   type: QuizQuestionType;
   question: string;
@@ -57,6 +68,7 @@ export interface MasteryCheck {
 }
 
 export interface Chapter {
+  visual: Visual;
   id: string;
   moduleId: string;
   number: number;
@@ -86,6 +98,7 @@ export interface CurriculumModule {
 }
 
 export interface GlossaryTerm {
+  visual: Visual;
   id: string;
   term: string;
   shortDef: string;

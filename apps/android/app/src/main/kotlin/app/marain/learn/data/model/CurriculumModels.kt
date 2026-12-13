@@ -108,6 +108,16 @@ data class CurriculumModule(
 }
 
 @Serializable
+data class Visual(
+  val id: String,
+  val source: String,
+  val reference: String? = null,
+  val caption: String,
+  val alt: String,
+  val seconds: Int? = null,
+)
+
+@Serializable
 data class Chapter(
   val id: String,
   val moduleId: String,
@@ -122,6 +132,7 @@ data class Chapter(
   val glossaryTermIds: List<String>,
   val relatedLabId: String? = null,
   val quiz: List<QuizQuestion>,
+  val visual: Visual? = null,
 )
 
 @Serializable
@@ -135,6 +146,7 @@ data class ChapterSection(
   val heading: String,
   val body: String,
   val callout: Callout? = null,
+  val visual: Visual? = null,
 )
 
 @Serializable
@@ -152,6 +164,7 @@ data class QuizQuestion(
   val options: List<String>,
   val correctIndex: Int,
   val explanation: String,
+  val visual: Visual? = null,
 )
 
 @Serializable
@@ -162,6 +175,7 @@ data class GlossaryTerm(
   val analogy: String,
   val category: String,
   val example: String,
+  val visual: Visual? = null,
 )
 
 @Serializable

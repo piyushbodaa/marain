@@ -1,5 +1,6 @@
 import { icon } from './icons.js'
 import { esc, inline, meter } from './ui.js'
+import { visual } from './visual.js'
 
 const categories = {
   all: 'All', foundations: 'Foundations', tokens: 'Tokens',
@@ -15,7 +16,7 @@ export function phrasebook(state, terms, view, cards) {
     <div class="page-title">
       <h1>Phrasebook</h1>
       <p>${state.phrases.length} of ${terms.length} terms mastered</p>
-      <img src="/art/cards.webp" alt="" width="102" height="102">
+      ${icon('cards', 56)}
     </div>
     <div class="choices mode">
       <a href="#phrasebook" ${!cards ? 'aria-current="page"' : ''}>${icon('book', 18)} Browse</a>
@@ -32,9 +33,10 @@ export function phrasebook(state, terms, view, cards) {
 }
 
 export function definition(term) {
-  return `<span class="definition">
+  return `<div class="definition">
+    ${visual(term.visual)}
     <span><b>Everyday analogy</b>${inline(term.analogy)}</span>
-    <span><b>In practice</b>${inline(term.example)}</span></span>`
+    <span><b>In practice</b>${inline(term.example)}</span></div>`
 }
 
 export function browse(state, terms, view) {
@@ -45,9 +47,13 @@ export function browse(state, terms, view) {
   if (!matches.length) return `<div class="empty"><h2>No matching terms</h2>
     <button class="outline" data-action="clear">Reset filters</button></div>`
   return `<p class="muted" role="status">${matches.length} ${matches.length === 1 ? 'term' : 'terms'}</p>` +
-    matches.map(t => `<details class="panel term"><summary><span>
+    matches.map(t => `<details class="panel term" id="term-${esc(t.id)}"><summary><span>
       <strong>${inline(t.term)} ${state.phrases.includes(t.id) ? '<small>Mastered</small>' : ''}</strong>
-      ${inline(t.shortDef)}</span>${icon('down')}</summary>
+      <span class="term-description">${inline(t.shortDef)}</span></span>
+      <span class="term-preview" aria-hidden="true">
+        <img loading="lazy" width="112" height="56" src="/media/${encodeURIComponent(t.visual.id)}.webp" alt="">
+        ${t.visual.seconds ? icon('play', 18) : ''}
+      </span>${icon('down')}</summary>
       ${definition(t)}</details>`).join('')
 }
 
@@ -60,12 +66,13 @@ export function flashcard(state, terms, view) {
     <span>Card ${view.index + 1} of ${list.length}</span><b>${mastered} / ${list.length} mastered</b>
     </div>
     ${meter(mastered, list.length, 'Terms mastered')}
-    <button class="panel flip ${view.flipped ? 'reverse' : ''}" data-action="flip" aria-pressed="${view.flipped}">
+    <div class="panel flip ${view.flipped ? 'reverse' : ''}">
       <span class="eyebrow">${categories[t.category]} ${known ? ' · Mastered' : ''}</span>
-      <strong>${inline(t.term)}</strong>
+      <strong id="card-term">${inline(t.term)}</strong>
       ${view.flipped ? `<span>${inline(t.shortDef)}</span>${definition(t)}` : ''}
-      <span class="text-btn">${icon('rotate', 17)} Tap to flip${view.flipped ? ' back' : ''}</span>
-    </button>
+      <button class="text-btn" data-action="flip" aria-pressed="${view.flipped}" aria-describedby="card-term">
+        ${icon('rotate', 17)} Tap to flip${view.flipped ? ' back' : ''}</button>
+    </div>
     <div class="actions flash-actions">
       <button class="outline" data-action="review">Review again</button>
       <button class="primary" data-action="known">${known ? 'Next card' : 'Got it · +5 XP'} ${icon('arrow', 18)}</button>

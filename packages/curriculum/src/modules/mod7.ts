@@ -1,3 +1,4 @@
+import { visuals } from '../visuals.ts';
 import type { CurriculumModule } from '../schema.ts';
 
 export const MODULE_7: CurriculumModule = {
@@ -12,6 +13,7 @@ export const MODULE_7: CurriculumModule = {
   chapters: [
     {
       id: 'ch-7-1',
+      visual: visuals['state'],
       moduleId: 'mod-7-build-app',
       number: 1,
       title: 'Website vs. App: State, Storage & Backends Explained',
@@ -26,6 +28,7 @@ export const MODULE_7: CurriculumModule = {
       sections: [
         {
           heading: 'What turns a webpage into a real app: State + Storage',
+          visual: visuals['local-storage'],
           body: 'You can build genuinely useful personal apps—Habit Trackers, Expense Splitters, Flashcard Decks, Pomodoro Timers, Budget Planners—using the exact same HTML, CSS, and JavaScript from Unit 6! Two new concepts power the leap:\n\n• **State**: The app’s live memory right now (for example, your list of habits, which boxes are checked today, and your streak count). Whenever you tap a button, JavaScript updates State and immediately redraws the screen to match.\n• **Storage**: Saving that State somewhere permanent so refreshing the browser does NOT wipe out your habits. For non-sensitive, single-person tools, your browser already includes **`localStorage`**—zero server required!',
           callout: {
             type: 'example',
@@ -35,6 +38,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           heading: 'Frontend vs. Backend: when do you actually need a server?',
+          visual: visuals['frontend-backend'],
           body: 'Beginners often assume every app requires cloud databases and login systems. Here is the clean boundary:\n\n• **Frontend-only (HTML/CSS/JS + `localStorage`) is ENOUGH when**: The app is for one person on their own device storing non-sensitive data (Habit Tracker, Flashcards, Calculator, Dinner Splitter). Free, fast, and easy to build!\n• **Add a Backend server + Database when**: Multiple people share data across devices, OR you need user logins, payments, or **paid AI API calls**—because secret API keys MUST stay server-side, never in browser code or `localStorage` (where CORS, XSS, and browser extensions expose them)!',
           callout: {
             type: 'warning',
@@ -62,6 +66,7 @@ export const MODULE_7: CurriculumModule = {
       quiz: [
         {
           id: 'q-7-1-1',
+          visual: visuals['local-storage'],
           type: 'multiple_choice',
           question: 'If you build a Daily Habit Tracker and forget to save its state to `localStorage` (or a database), what happens when the user refreshes the page?',
           options: [
@@ -76,6 +81,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-1-2',
+          visual: visuals['local-storage'],
           type: 'true_false',
           question:
             'Every interactive personal utility app—like a Flashcard deck or Dinner Bill Splitter—requires a paid cloud backend server and login screen.',
@@ -86,6 +92,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-1-3',
+          visual: visuals['api-key'],
           type: 'spot_mistake',
           question:
             'Priya builds a public AI web app and avoids setting up a backend by putting her OpenAI key into browser `localStorage`—or telling visitors to paste their own keys into `localStorage`. Spot the security problem.',
@@ -103,6 +110,7 @@ export const MODULE_7: CurriculumModule = {
     },
     {
       id: 'ch-7-2',
+      visual: visuals['mvp'],
       moduleId: 'mod-7-build-app',
       number: 2,
       title: 'Breaking an App Idea into Tiny MVP Steps',
@@ -135,6 +143,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           heading: 'Save a working checkpoint after EVERY single slice',
+          visual: visuals['commit'],
           body: 'Finished Slice 1 and the Add button works smoothly? Check `git status` and save a clean Git commit! Now Slice 2 is stress-free—because even if Slice 2 gets weird, your working Slice 1 is safely locked in history.',
           callout: {
             type: 'myth',
@@ -153,6 +162,7 @@ export const MODULE_7: CurriculumModule = {
       quiz: [
         {
           id: 'q-7-2-1',
+          visual: visuals['mvp'],
           type: 'multiple_choice',
           question: 'You want to build a Study Flashcards app with AI. Which scope is the best MVP for Version 1?',
           options: [
@@ -167,6 +177,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-2-2',
+          visual: visuals['agent-loop'],
           type: 'true_false',
           question:
             'You should test that Slice 1 works properly by tapping the buttons before asking AI to pile Slice 2 and Slice 3 on top.',
@@ -177,6 +188,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-2-3',
+          visual: visuals['mvp'],
           type: 'spot_mistake',
           question:
             'Marcus asks AI to generate a complete 15-feature restaurant booking platform in one single giant prompt, and gets tangled broken screens. What strategy would have succeeded?',
@@ -194,6 +206,7 @@ export const MODULE_7: CurriculumModule = {
     },
     {
       id: 'ch-7-3',
+      visual: visuals['console-error'],
       moduleId: 'mod-7-build-app',
       number: 3,
       title: 'Debugging Without Knowing Code (Error Messages Are Clues!)',
@@ -217,6 +230,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           heading: 'The Calm 3-Step Non-Coder Debugging Loop',
+          visual: visuals['diff'],
           body: 'Whenever something breaks in an app you are building with AI, follow this exact 3-step recipe:\n\n1. **Reproduce & Notice**: Write down the exact tap that broke it (*"When I leave the Amount box blank and tap Split, the total turns into `NaN`"*).\n2. **Grab the Exact Clue**: Copy the exact red error message (removing any tokens/secrets if present) plus a screenshot if the layout looks strange.\n3. **Ask AI to Diagnose FIRST, Patch SECOND**: Paste the error and say: *"Here is what I tapped and the exact error. First explain in 2 simple sentences why this happened, then apply the smallest possible fix without changing unrelated features."*',
           callout: {
             type: 'tip',
@@ -244,6 +258,7 @@ export const MODULE_7: CurriculumModule = {
       quiz: [
         {
           id: 'q-7-3-1',
+          visual: visuals['console-error'],
           type: 'multiple_choice',
           question: 'A button in your app stopped working. What is the single best thing to send your AI assistant so it fixes the real bug quickly?',
           options: [
@@ -258,6 +273,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-3-2',
+          visual: visuals['console-error'],
           type: 'true_false',
           question:
             'Opening the browser Developer Tools Console reveals exact error clues like file names and line numbers even if you do not know how to code.',
@@ -268,6 +284,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-3-3',
+          visual: visuals['diff'],
           type: 'spot_mistake',
           question:
             'Kiran’s habit tracker shows `NaN` when he submits an empty streak, so he approves a sweeping 400-line AI rewrite that accidentally deletes his dark mode and delete buttons. What should he have done instead?',
@@ -285,6 +302,7 @@ export const MODULE_7: CurriculumModule = {
     },
     {
       id: 'ch-7-4',
+      visual: visuals['backup'],
       moduleId: 'mod-7-build-app',
       number: 4,
       title: 'Shipping Safely, Backups & Your Zero-to-One Roadmap',
@@ -299,6 +317,7 @@ export const MODULE_7: CurriculumModule = {
       sections: [
         {
           heading: 'Your 6-Point Safe-Shipping Pre-Flight Checklist',
+          visual: visuals['fresh-browser'],
           body: 'Before sharing ANY website or app with friends, coworkers, or the public internet, breeze through these six calm checks:\n\n1. **Deterministic secrets sweep**: Verify zero API keys in HTML/JS using local checks (`git status`, `git diff`, `git grep`, or a secret scanner like `gitleaks` / GitHub Push Protection) and confirm `.env` is in `.gitignore`.\n2. **Fresh-eyes test**: Open the app in a private/incognito window—does it start cleanly when `localStorage` is empty?\n3. **Weird-input test**: Try tapping Submit with an empty box, a super long name, or a negative number—does it stay polite instead of crashing?\n4. **Mobile check**: Does every button fit cleanly on a narrow phone screen?\n5. **Clean backup & Git checkpoint**: Check `git status` first, then commit and back up without including `.env`.\n6. **Billing & quota check**: If using any paid AI API on a backend, verify prepaid auto-reload is OFF, provider spend limits/alerts are set, and strict API request quotas + `max_tokens` caps are active (remembering postpaid cloud budget alerts alone do NOT stop spend!).',
           callout: {
             type: 'warning',
@@ -335,6 +354,7 @@ export const MODULE_7: CurriculumModule = {
       quiz: [
         {
           id: 'q-7-4-1',
+          visual: visuals['fresh-browser'],
           type: 'multiple_choice',
           question: 'Why is testing your finished web app inside a fresh Incognito / Private browser window such a smart pre-flight check?',
           options: [
@@ -349,6 +369,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-4-2',
+          visual: visuals['read-access'],
           type: 'true_false',
           question:
             'Asking a cloud AI agent to scan your entire project folder (including `.env`) for leaked API keys is safer and more reliable than using local `git status`, `git grep`, or `gitleaks`.',
@@ -359,6 +380,7 @@ export const MODULE_7: CurriculumModule = {
         },
         {
           id: 'q-7-4-3',
+          visual: visuals['backup'],
           type: 'spot_mistake',
           question:
             'Meera finishes her Expense Splitter app, zips the entire folder (including `.env`) to a shared cloud folder, and deploys publicly with a test API key still inside `script.js`. What two safety mistakes did she make?',
@@ -385,6 +407,7 @@ export const MODULE_7: CurriculumModule = {
     questions: [
       {
         id: 'mc-7-q1',
+        visual: visuals['frontend-backend'],
         type: 'multiple_choice',
         question: 'Which project genuinely requires a backend server (not just browser `localStorage`)?',
         options: [
@@ -399,6 +422,7 @@ export const MODULE_7: CurriculumModule = {
       },
       {
         id: 'mc-7-q2',
+        visual: visuals['console-error'],
         type: 'multiple_choice',
         question: 'After you tap "Save Expense" with an empty amount, the total shows `NaN` and the console prints `TypeError at app.js:58`. What is the best debugging prompt?',
         options: [
@@ -413,6 +437,7 @@ export const MODULE_7: CurriculumModule = {
       },
       {
         id: 'mc-7-q3',
+        visual: visuals['api-key'],
         type: 'spot_mistake',
         question: 'Before launching a small web app that connects to Supabase, a builder asks an AI CLI to read `.env` to verify keys and leaves database tables set to public read/write. What two security flaws exist?',
         options: [
@@ -427,6 +452,7 @@ export const MODULE_7: CurriculumModule = {
       },
       {
         id: 'mc-7-q4',
+        visual: visuals['mvp'],
         type: 'multiple_choice',
         question: 'You want to build a personal recipe box app with AI over a weekend. Which build plan gives the highest chance of shipping a working app?',
         options: [
