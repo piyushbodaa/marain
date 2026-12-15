@@ -70,7 +70,7 @@ See [apps/android/PLAY_CONSOLE_UPLOAD.md](apps/android/PLAY_CONSOLE_UPLOAD.md) f
 
 ## 2. Web app (`apps/marain-web/`)
 
-Open [Marain](https://marain.fun) to study all seven units in a phone or desktop browser. The web app includes the lesson reader, practice drills, unit mastery checks, [AI dictionary](https://marain.fun/#dictionary) with 3,000 entries and an inline five-question quiz, [flashcards](https://marain.fun/#flashcards), bookmarks, and fluency milestones. The same scoring rules apply on Android and the web.
+Open [Marain](https://marain.fun) to study all seven units in a phone or desktop browser. The web app includes the lesson reader, practice drills, unit mastery checks, [AI dictionary](https://marain.fun/dictionary) with 3,000 entries and an inline five-question quiz, [flashcards](https://marain.fun/#flashcards), bookmarks, and fluency milestones. The same scoring rules apply on Android and the web.
 
 The dictionary combines the shared curriculum and web vocabulary with entries in [reference.json](apps/marain-web/reference.json). **Start here** selects Marain’s introductory terms. The broader list includes technical definitions adapted from the [public-domain AIMA glossary](https://github.com/aimacode/aima-glossary/tree/76552b30ec697cabef1ee64d72074ccff168d932) and [Wikidata’s CC0 structured data](https://www.wikidata.org/wiki/Wikidata:Licensing). Each sourced entry links to its reference. The list is alphabetical and makes no frequency ranking claim. Keep entry IDs stable to preserve flashcard progress.
 

@@ -21,10 +21,10 @@ export function dictionary(state, terms, view, cards, quiz) {
         `<p>Explore ${terms.length.toLocaleString('en-US')} words and phrases used in AI. Try five quick questions or
           <button class="jump-words" data-action="words">skip to the A–Z list</button> and select a term for its meaning.</p>`}
     </div>
-    ${cards ? '<a class="text-btn" href="#dictionary">← Back to dictionary</a>' :
+    ${cards ? '<a class="text-btn" href="/dictionary">← Back to dictionary</a>' :
       `<section id="word-quiz" aria-label="AI vocabulary quiz">${quizView(quiz ?? wordQuiz(terms))}</section>
       <div class="row word-tools"><h2 tabindex="-1" id="words">Browse A–Z</h2>
-        <a href="#flashcards" class="text-btn">${icon('cards', 19)} Flashcards</a></div>`}
+        <a href="/#flashcards" class="text-btn">${icon('cards', 19)} Flashcards</a></div>`}
     <div class="tags categories" role="group" aria-label="Topic">
       ${Object.entries(categories).map(([key, name]) => `<button data-topic="${key}" aria-pressed="${view.category === key}">${name}</button>`).join('')}
     </div>

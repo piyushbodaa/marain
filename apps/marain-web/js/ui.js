@@ -36,12 +36,12 @@ export function header(state, page) {
     ['saved', 'saved', 'Saved'], ['progress', 'progress', 'Progress'],
   ]
   return `<div class="wrap head-inner">
-    <a class="brand" href="#learn" aria-label="Marain home"><img src="/art/marain.svg" width="38" height="38" alt="">Marain</a>
+    <a class="brand" href="/#learn" aria-label="Marain home"><img src="/art/marain.svg" width="38" height="38" alt="">Marain</a>
     <nav aria-label="Main">${nav.map(([route, glyph, label]) => `
-      <a href="#${route}" ${page === route ? 'aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}
+      <a href="${route === 'dictionary' ? '/dictionary' : '/#' + route}" ${page === route ? 'aria-current="page"' : ''}>${icon(glyph)}${label}</a>`).join('')}
     </nav>
     <div class="head-actions">
-      <a class="stats" href="#progress">
+      <a class="stats" href="/#progress">
         <span title="Day streak">${icon('fire', 23)}${streak(state)}<span class="sr-only"> day streak</span></span>
         <span title="Total practice XP">${icon('bolt', 22)}${state.xp} XP</span>
       </a>

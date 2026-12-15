@@ -107,17 +107,27 @@ function route() {
   $('#toast').hidden = true
   if (dialog.open) dialog.close()
   const [target, u, c] = location.hash.slice(1).split('/')
+  const dictionaryPath = location.pathname === '/dictionary'
+  const legacy = target === 'dictionary' || target === 'phrasebook'
+  if (legacy) {
+    const url = new URL('/dictionary', location.origin)
+    if (u) url.searchParams.set('term', u)
+    history.replaceState(null, '', url)
+  } else if (dictionaryPath && target) {
+    history.replaceState(null, '', '/' + location.hash)
+  }
   if (target === 'lesson' && page !== 'lesson') origin = page
   unit = units.find(item => String(item.number) === u)
   chapter = unit?.chapters.find(item => String(item.number) === c)
-  page = target === 'phrasebook' ? 'dictionary' : target || 'learn'
+  page = legacy || (dictionaryPath && !target) ? 'dictionary' : target || 'learn'
   if ((['lesson', 'practice'].includes(page) && !chapter) || (page === 'mastery' && !unit)) page = 'learn'
   if (page === 'mastery') chapter = undefined
   if (page === 'lesson') {
     state.lastLesson = chapter.id
     save()
   }
-  const entry = page === 'dictionary' && terms.find(t => t.id === u)
+  const termId = new URLSearchParams(location.search).get('term')
+  const entry = page === 'dictionary' && terms.find(t => t.id === termId)
   if (entry) Object.assign(book, { category: entry.category, query: '', index: 0, flipped: false })
   attempt = newCheck()
   document.body.dataset.page = page
@@ -152,8 +162,18 @@ function updatePractice(focus) {
 }
 
 function onClick(event) {
-  const link = event.target.closest('header a')
-  if (link && link.hash === location.hash) window.scrollTo(0, 0)
+  const link = event.target.closest('a')
+  if (link && link.href === location.href) window.scrollTo(0, 0)
+  // Keep the quiz, search and selected deck when moving between these views.
+  if (link && !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey &&
+      !event.shiftKey && !event.altKey && link.origin === location.origin &&
+      ((page === 'dictionary' && link.hash === '#flashcards') ||
+       (page === 'flashcards' && link.pathname === '/dictionary'))) {
+    event.preventDefault()
+    history.pushState(null, '', link.href)
+    route()
+    return
+  }
   const button = event.target.closest('button')
   if (!button) return
   const { save: id, pref, action, term, option, topic } = button.dataset
@@ -289,7 +309,7 @@ async function init() {
     book.query = e.target.value
     $('#terms').innerHTML = browse(state, terms, book)
   })
-  window.addEventListener('hashchange', route)
+  window.addEventListener('popstate', route)
   window.addEventListener('scroll', readingProgress, { passive: true })
   window.addEventListener('resize', readingProgress)
   window.addEventListener('storage', e => {

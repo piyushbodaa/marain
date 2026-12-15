@@ -19,7 +19,7 @@ createServer((req, res) => {
   for (const { key, value } of config.headers[0].headers) {
     res.setHeader(key, value.replace('; upgrade-insecure-requests', ''))
   }
-  let file = resolve(root, '.' + (path === '/' ? '/index.html' : path === '/privacy' ? '/privacy.html' : path))
+  let file = resolve(root, '.' + (path === '/' ? '/index.html' : ['/privacy', '/dictionary'].includes(path) ? path + '.html' : path))
   if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) {
     res.statusCode = 404
     file = resolve(root, '404.html')

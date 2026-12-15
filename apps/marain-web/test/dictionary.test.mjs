@@ -48,3 +48,11 @@ test('a round has five different questions with feedback and a final score', () 
   }
   assert.match(quizView(round), /You scored 0 out of 5/)
 })
+
+test('the clean dictionary URL is published and available offline', () => {
+  const file = name => readFileSync(new URL('../dist/' + name, import.meta.url), 'utf8')
+  assert.ok(file('dictionary.html').includes('rel="canonical" href="https://marain.fun/dictionary"'))
+  assert.ok(file('sitemap.xml').includes('<loc>https://marain.fun/dictionary</loc>'))
+  assert.ok(file('sw.js').includes('"/dictionary"'))
+  assert.ok(dictionary(blank(), glossary, view, true).includes('href="/dictionary"'))
+})
