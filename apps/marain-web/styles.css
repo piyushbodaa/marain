@@ -290,22 +290,39 @@ dialog h2 { margin: 6px 30px 16px 0 }
 #storage-warning { background: var(--honey); color: var(--gold); font-size: .9rem; text-align: center; padding: 10px }
 
 /* Dictionary */
-.word-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: var(--inset); border-radius: var(--radius); background: var(--mint) }
-.word-banner h2 { margin-top: 5px; color: var(--brand) }
-.word-tools { margin-top: 36px; flex-wrap: wrap }
-.word-options { display: grid; gap: 10px; margin-bottom: 10px }
-.word-options .outline { justify-content: start; text-align: left; padding: 10px 14px }
+.book-page { max-width: 660px }
+.book-page .page-title { margin: 0 0 18px }
+.book-page h1 { font: 700 clamp(1.75rem, 3vw, 2rem)/1.25 Jakarta, sans-serif; letter-spacing: -.035em }
+.book-page .page-title p { margin-top: 12px; font-size: 1rem; line-height: 1.55 }
+.jump-words { color: var(--brand); text-decoration: underline; text-underline-offset: 3px }
+#word-quiz { background: var(--surface); padding: 14px 16px 16px; text-align: center; border: 1px solid var(--line); border-radius: 10px; scroll-margin-block: 18px }
+.quiz-position { font-size: .8rem; font-weight: 600; color: var(--soft); text-align: left }
+#word-quiz progress { display: block; width: 100%; height: 8px; margin: 9px 0 0 }
+#word-quiz h2 { font: 700 1.35rem/1.35 Jakarta, sans-serif; letter-spacing: -.02em; margin: 18px 0 16px }
+.word-options { display: grid; gap: 8px }
+.word-options button { display: flex; align-items: center; gap: 16px; text-align: left; font-weight: 600; background: var(--subtle); padding: 10px 15px; min-height: 55px; border: 1px solid transparent; border-radius: 5px }
+.word-options button::before { content: ""; width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--muted); flex: none }
+.word-options button:hover:enabled { border-color: var(--brand) }
+.word-options button[aria-pressed=true]::before { border-color: currentColor; background: currentColor; box-shadow: inset 0 0 0 3px var(--surface) }
 .word-options [data-result=right] { background: var(--mint); color: var(--brand); border-color: currentColor }
 .word-options [data-result=wrong] { background: var(--rose); color: var(--error); border-color: currentColor }
-.word-options p { font-size: .94rem }
-.alphabet { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 26px }
-.alphabet button { min-width: 34px; height: 36px; border-radius: 8px; color: var(--brand); background: var(--mint); font-weight: 700 }
-@media (min-width: 820px) {
-  .alphabet button { min-width: 25px; flex: 0 1 25px }
+#word-quiz p { font-size: .95rem; text-align: left; margin-top: 14px }
+.word-footer { border-top: 1px solid var(--line); padding-top: 14px; margin: 20px -16px 0 }
+#word-quiz .primary { border-radius: 30px; min-height: 44px }
+.word-tools { margin-top: 32px; flex-wrap: wrap }
+#words { scroll-margin-top: 20px }
+.alphabet { display: flex; flex-wrap: wrap; margin-bottom: 18px }
+.alphabet button { min-width: 23px; height: 36px; color: var(--brand); font-weight: 700 }
+.alphabet button:hover { text-decoration: underline }
+.word-group { margin-bottom: 15px }
+.word-group h3 { scroll-margin-top: 20px; color: var(--brand); margin-bottom: 6px }
+@media (max-width: 600px) {
+  #word-quiz { padding: 12px }
+  #word-quiz h2 { font-size: 1.12rem; margin-block: 14px }
+  .word-footer { margin: 14px -12px 0; padding-top: 12px }
+  .word-options button { min-height: 46px }
+  .alphabet button { width: 7.69% }
 }
-.alphabet button:hover { color: var(--button-ink); background: var(--button) }
-.word-group { display: grid; grid-template-columns: 10% minmax(0,1fr); border-top: 2px solid var(--brand); margin-bottom: 28px }
-.word-group h3 { color: var(--brand); font-size: 1.6rem; margin-top: 11px; align-self: start; scroll-margin-top: 20px }
 .categories { margin: 22px 0 16px }
 .categories button { min-height: 40px; border-radius: 20px; font-size: .84rem }
 label.search { display: flex; gap: 12px; background: var(--surface); padding: 0 16px; align-items: center; border: 1px solid var(--line); border-radius: 12px; color: var(--muted) }
@@ -314,12 +331,12 @@ label.search input { height: 52px; min-width: 0; width: 100%; color: var(--text)
 label.search input::placeholder { color: var(--muted) }
 .muted { font-size: .85rem; margin: 18px 0 12px; color: var(--muted) }
 .term { scroll-margin-top: 16px; font-size: var(--body-size); overflow-wrap: anywhere }
-.term + .term { border-top: 1px solid var(--line) }
-.term summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0 }
-.term summary strong { font: 700 1.1em/1.4 var(--serif); letter-spacing: -.02em }
-.term summary small { font: 700 .75rem Jakarta, sans-serif; color: var(--brand); margin-left: 8px }
-.term summary svg { flex: none; color: var(--brand) }
-.term[open] summary { color: var(--brand) }
+.term summary { line-height: 1.6; font-weight: 500; width: fit-content }
+.term summary:hover, .term[open] summary { color: var(--brand); text-decoration: underline; text-underline-offset: 3px }
+.term summary small { color: var(--brand); margin-left: 8px }
+.term[open] { padding-block: 6px 14px }
+.term[open] p { margin-top: 5px }
+.book-page .capture-source { color: var(--brand); font-size: .85rem; text-decoration: underline; text-underline-offset: 3px }
 .definition { font-size: var(--body-size); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 18px 0 12px; font-weight: 400; overflow-wrap: anywhere }
 .definition > span { padding: 16px; background: var(--mint); border-radius: 12px }
 .definition > span + span { background: var(--honey) }

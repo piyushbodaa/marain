@@ -86,7 +86,8 @@ function render() {
     case 'saved': main.innerHTML = savedPage(state, units); break
     case 'dictionary':
     case 'flashcards': {
-      main.innerHTML = dictionary(state, terms, book, page === 'flashcards')
+      quiz ??= wordQuiz(terms)
+      main.innerHTML = dictionary(state, terms, book, page === 'flashcards', quiz)
       const active = $('.categories [aria-pressed=true]')
       const tabs = $('.categories')
       tabs.scrollLeft = active.getBoundingClientRect().left - tabs.getBoundingClientRect().left - tabs.clientWidth / 3
@@ -162,8 +163,9 @@ function onClick(event) {
     const question = quiz.questions[quiz.index]
     quiz.choice = Number(button.dataset.answer)
     if (question.options[quiz.choice] === question.answer) quiz.score++
-    modal(quizView(quiz))
-    dialog.querySelector('[data-action="word-next"]').focus()
+    $('#word-quiz').innerHTML = quizView(quiz)
+    $('[data-action="word-next"]').focus({ preventScroll: true })
+    $('[data-action="word-next"]').scrollIntoView({ block: 'nearest' })
   } else if (id) {
     const remove = state.saved.includes(id)
     if (remove) state.saved = state.saved.filter(value => value !== id)
@@ -200,16 +202,20 @@ function onClick(event) {
     document.querySelectorAll('[data-option]').forEach(el => el.setAttribute('aria-pressed', String(el === button)))
     $('[data-action="check"]').disabled = false
   } else switch (action) {
-    case 'word-quiz':
-      quiz = wordQuiz(terms)
-      modal(quizView(quiz))
-      dialog.querySelector('[data-answer]').focus()
+    case 'words':
+      $('#words').focus()
       break
+    case 'word-quiz':
     case 'word-next':
-      quiz.index++
-      quiz.choice = null
-      modal(quizView(quiz))
-      dialog.querySelector('.word-options button').focus()
+      if (action === 'word-quiz') quiz = wordQuiz(terms)
+      else {
+        if (quiz.choice === null) return
+        quiz.index++
+        quiz.choice = null
+      }
+      $('#word-quiz').innerHTML = quizView(quiz)
+      $('#word-quiz h2').focus({ preventScroll: true })
+      $('#word-quiz').scrollIntoView({ block: 'nearest' })
       break
     case 'dismiss': dialog.close(); break
     case 'settings': modal(settings(state)); break
