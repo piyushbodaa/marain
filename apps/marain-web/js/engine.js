@@ -116,7 +116,7 @@ export function milestones(state, units) {
     ['book', 'First lesson mastered', 'Pass a lesson practice check', units.reduce((n, u) => n + completed(state, u), 0), 1],
     ['target', 'Daily goal', 'Earn 50 XP in one day', state.bestDay, goal],
     ['bolt', 'Sharp recall', 'Get three answers right in a row', state.combo, 3],
-    ['cards', 'Phrasebook builder', 'Master five flashcards', state.phrases.length, 5],
+    ['cards', 'Dictionary builder', 'Master five flashcards', state.phrases.length, 5],
     ['fire', 'Three-day habit', 'Practice three days in a row', state.longest, 3],
     ['star', 'First unit mastered', 'Pass your first unit check', count, 1],
     ['trophy', 'C2 Fluent Builder', 'Master all seven units', count, units.length],

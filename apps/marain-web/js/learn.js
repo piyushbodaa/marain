@@ -121,7 +121,7 @@ export function learn(state, course, expanded) {
         <section class="panel quick">
           ${icon('cards', 58)}
           <h2>Flashcards</h2>
-          <p>Practice ${glossary.length} AI terms from your phrasebook.</p>
+          <p>Practice ${glossary.length} AI terms from your dictionary.</p>
           <a href="#flashcards" class="text-btn">Practice now ${icon('arrow', 18)}</a>
         </section>
         <div class="offline" data-cache-status></div>
@@ -177,7 +177,7 @@ export function reader(state, course, unit, chapter, origin) {
       }).join('')}
       <h2>Key takeaways</h2>
       <ul>${chapter.keyTakeaways.map(t => `<li>${inline(t)}</li>`).join('')}</ul>
-      <h2>From the phrasebook</h2>
+      <h2>From the dictionary</h2>
       <div class="tags">${terms.map(t => `<button data-term="${t.id}">${inline(t.term)} ${icon('book', 16)}</button>`).join('')}</div>
     </div>
     <div class="panel practice-cta">

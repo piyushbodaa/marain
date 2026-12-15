@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { blank, dailyXp, finish, mark, milestones, nextStep, passed, questions, rank, streak, today, unitCount } from '../js/engine.js'
 import { destination, learn, reader } from '../js/learn.js'
 import { blocks, inline } from '../js/ui.js'
-import { browse, deck } from '../js/phrasebook.js'
+import { browse, deck } from '../js/dictionary.js'
 
 const course = JSON.parse(readFileSync(new URL('../../android/app/src/main/assets/curriculum.json', import.meta.url)))
 const units = course.modules
@@ -19,7 +19,7 @@ function answer(state, item, n = 100, day = 20000) {
 test('the deployed course matches all Android lessons, checks, and terms', () => {
   const web = JSON.parse(readFileSync(new URL('../dist/curriculum.json', import.meta.url)))
   assert.deepEqual(web.modules, units)
-  assert.deepEqual(web.glossary, course.glossary)
+  assert.deepEqual(web.glossary.slice(0, course.glossary.length), course.glossary)
   const state = blank()
   const html = learn(state, course)
   for (const unit of units) {
@@ -117,7 +117,7 @@ test('streaks, phrase mastery and daily XP count local calendar days', () => {
   assert.equal(milestones(state, units).filter(([, , , n, goal]) => n >= goal).length, 5)
 })
 
-test('phrasebook searches explanations, filters categories and escapes markup', () => {
+test('dictionary searches explanations, filters categories and escapes markup', () => {
   const state = blank()
   assert.equal(deck(course.glossary, 'all').length, 50)
   assert.ok(browse(state, course.glossary, { query: 'ten thousand dishes', category: 'all' }).includes('Artificial Intelligence'))

@@ -8,7 +8,7 @@ Go from *"What even is an LLM?"* to understanding tokens, context windows, AI cr
 - **Privacy Policy:** [https://marain.fun/privacy](https://marain.fun/privacy)
 - **Repository:** [https://github.com/piyushbodaa/marain](https://github.com/piyushbodaa/marain) (MIT License)
 
-Every lesson and phrasebook term includes a screenshot. Enlarge it to inspect the details or select **Play demo** to watch a silent screen recording where available. Flashcards show examples on the answer side. Practice drills and mastery checks offer them after a missed answer.
+Every lesson and each of the 50 shared terms includes a screenshot. Enlarge it to inspect the details or select **Play demo** to watch a silent screen recording where available. Flashcards show examples on the answer side. Practice drills and mastery checks offer them after a missed answer.
 
 The web, desktop and Android apps share [60 screenshots and 52 recordings](packages/curriculum/public/media). They work offline. The [capture notes](apps/marain-web/ARTWORK.md) document the software, examples, sources and photo credits.
 
@@ -70,7 +70,7 @@ See [apps/android/PLAY_CONSOLE_UPLOAD.md](apps/android/PLAY_CONSOLE_UPLOAD.md) f
 
 ## 2. Web app (`apps/marain-web/`)
 
-Open [Marain](https://marain.fun) to study all seven units in a phone or desktop browser. The web app includes the lesson reader, practice drills, unit mastery checks, [phrasebook](https://marain.fun/#phrasebook), [flashcards](https://marain.fun/#flashcards), bookmarks, and fluency milestones. The same scoring rules apply on Android and the web.
+Open [Marain](https://marain.fun) to study all seven units in a phone or desktop browser. The web app includes the lesson reader, practice drills, unit mastery checks, [AI dictionary](https://marain.fun/#dictionary) with a five-question quiz, [flashcards](https://marain.fun/#flashcards), bookmarks, and fluency milestones. The same scoring rules apply on Android and the web.
 
 Progress stays in local storage in the current browser profile. Android and other devices keep separate records. Once the app reports “Available offline”, the service worker has cached the course, screenshots, recordings, fonts and [privacy policy](https://marain.fun/privacy). Clearing site data resets both progress and the offline cache.
 

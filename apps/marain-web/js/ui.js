@@ -32,7 +32,7 @@ export function bookmark(state, chapter) {
 
 export function header(state, page) {
   const nav = [
-    ['learn', 'path', 'Learn'], ['phrasebook', 'book', 'Phrasebook'],
+    ['learn', 'path', 'Learn'], ['dictionary', 'book', 'Dictionary'],
     ['saved', 'saved', 'Saved'], ['progress', 'progress', 'Progress'],
   ]
   return `<div class="wrap head-inner">
@@ -96,7 +96,7 @@ export function story(i) {
   const [glyph, title, desc] = [
     ['book', 'Get to know AI', 'Start with everyday comparisons. In your first five minutes, you’ll learn how AI spots patterns, picks words, and powers the apps you use.'],
     ['trophy', 'Put it to the test', 'Try three questions after each lesson. Get two right to pass. Each unit ends with four questions. Get three right to master that unit and move toward C2.'],
-    ['cards', 'Build a daily habit', 'Look up unfamiliar words in the phrasebook and flip through flashcards. Earn 50 XP a day by reading, practicing, and learning new terms. Come back tomorrow to keep your streak going.'],
+    ['cards', 'Build a daily habit', 'Look up unfamiliar words in the dictionary and flip through flashcards. Earn 50 XP a day by reading, practicing, and learning new terms. Come back tomorrow to keep your streak going.'],
   ][i]
   return `<div class="story">
     <span class="badge">${icon(glyph, 32)}</span><p class="eyebrow">How it works · ${i + 1} / 3</p>

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { readFileSync, readdirSync } from 'node:fs'
 import { blank } from '../js/engine.js'
 import { reader } from '../js/learn.js'
-import { definition, flashcard } from '../js/phrasebook.js'
+import { definition, flashcard } from '../js/dictionary.js'
 import { newCheck, practice } from '../js/practice.js'
 import { videoRange } from '../js/range.js'
 import { esc } from '../js/ui.js'
@@ -27,7 +27,7 @@ test('the offline build contains a labeled image and every advertised clip', () 
       }
     }
   }
-  for (const term of glossary) {
+  for (const term of glossary.filter(t => !t.id.startsWith('web-'))) {
     assert.equal(term.visual.id, term.id)
     examples.set(term.id, term.visual)
   }
@@ -56,7 +56,7 @@ test('the offline build contains a labeled image and every advertised clip', () 
 })
 
 test('definitions and revealed flashcards show the visual before the analogy and defer playback', () => {
-  for (const term of glossary) {
+  for (const term of glossary.filter(t => !t.id.startsWith('web-'))) {
     const view = { category: 'all', index: 0, flipped: false }
     assert.doesNotMatch(flashcard(blank(), [term], view), /<figure|\/media\//)
     for (const html of [definition(term), flashcard(blank(), [term], { ...view, flipped: true })]) {

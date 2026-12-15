@@ -289,10 +289,23 @@ dialog h2 { margin: 6px 30px 16px 0 }
 #toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: 36px; color: var(--surface); background: var(--text); border-radius: 12px; padding: 12px 20px; font-size: .9rem; font-weight: 600; width: max-content; max-width: 90vw; z-index: 10; pointer-events: none }
 #storage-warning { background: var(--honey); color: var(--gold); font-size: .9rem; text-align: center; padding: 10px }
 
-/* Phrasebook */
-.book-page .page-title { padding-right: 102px }
-.mode { background: var(--subtle); padding: 5px; border-radius: 14px }
-.mode a:not([aria-current]) { background: transparent; border-color: transparent }
+/* Dictionary */
+.word-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding: var(--inset); border-radius: var(--radius); background: var(--mint) }
+.word-banner h2 { margin-top: 5px; color: var(--brand) }
+.word-tools { margin-top: 36px; flex-wrap: wrap }
+.word-options { display: grid; gap: 10px; margin-bottom: 10px }
+.word-options .outline { justify-content: start; text-align: left; padding: 10px 14px }
+.word-options [data-result=right] { background: var(--mint); color: var(--brand); border-color: currentColor }
+.word-options [data-result=wrong] { background: var(--rose); color: var(--error); border-color: currentColor }
+.word-options p { font-size: .94rem }
+.alphabet { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 26px }
+.alphabet button { min-width: 34px; height: 36px; border-radius: 8px; color: var(--brand); background: var(--mint); font-weight: 700 }
+@media (min-width: 820px) {
+  .alphabet button { min-width: 25px; flex: 0 1 25px }
+}
+.alphabet button:hover { color: var(--button-ink); background: var(--button) }
+.word-group { display: grid; grid-template-columns: 10% minmax(0,1fr); border-top: 2px solid var(--brand); margin-bottom: 28px }
+.word-group h3 { color: var(--brand); font-size: 1.6rem; margin-top: 11px; align-self: start; scroll-margin-top: 20px }
 .categories { margin: 22px 0 16px }
 .categories button { min-height: 40px; border-radius: 20px; font-size: .84rem }
 label.search { display: flex; gap: 12px; background: var(--surface); padding: 0 16px; align-items: center; border: 1px solid var(--line); border-radius: 12px; color: var(--muted) }
@@ -300,21 +313,18 @@ label.search:focus-within { border-color: var(--brand) }
 label.search input { height: 52px; min-width: 0; width: 100%; color: var(--text); outline: 0 }
 label.search input::placeholder { color: var(--muted) }
 .muted { font-size: .85rem; margin: 18px 0 12px; color: var(--muted) }
-.term { margin-bottom: 12px; padding: 0; scroll-margin-top: 16px }
-.term summary { padding: 20px var(--inset); display: flex; justify-content: space-between; align-items: center; color: var(--soft); gap: 16px; font-size: var(--body-size); font-weight: 400; border-radius: var(--radius) }
-.term summary strong { display: block; font: 700 1.25em/1.35 var(--serif); letter-spacing: -.025em; color: var(--text); margin-bottom: 6px }
-.term summary small { font: 700 .75rem Jakarta, sans-serif; letter-spacing: 0; color: var(--brand); margin-left: 8px }
-.term summary > span:first-child { overflow-wrap: anywhere }
-.term-preview { flex: none; margin-left: auto; position: relative }
-.term-preview img { display: block; border-radius: 7px; outline: 1px solid #1630211a }
-.term-preview .play { position: absolute; bottom: 4px; right: 4px; color: white; background: #112b23de; border-radius: 50%; padding: 3px }
-.term[open] .term-preview { display: none }
+.term { scroll-margin-top: 16px; font-size: var(--body-size); overflow-wrap: anywhere }
+.term + .term { border-top: 1px solid var(--line) }
+.term summary { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0 }
+.term summary strong { font: 700 1.1em/1.4 var(--serif); letter-spacing: -.02em }
+.term summary small { font: 700 .75rem Jakarta, sans-serif; color: var(--brand); margin-left: 8px }
+.term summary svg { flex: none; color: var(--brand) }
+.term[open] summary { color: var(--brand) }
 .definition { font-size: var(--body-size); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 18px 0 12px; font-weight: 400; overflow-wrap: anywhere }
 .definition > span { padding: 16px; background: var(--mint); border-radius: 12px }
 .definition > span + span { background: var(--honey) }
 .definition b { display: block; color: var(--brand); font-size: .83rem; margin-bottom: 4px }
 .definition > span + span b { color: var(--gold) }
-.term .definition { margin: 0 var(--inset) var(--inset) }
 .card-count { font-size: .84rem; margin: 22px 0 10px }
 .card-count b { color: var(--brand) }
 #deck { scroll-margin: 16px }
@@ -587,17 +597,6 @@ label.search input::placeholder { color: var(--muted) }
   .categories { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding: 5px 16px; margin: 10px -16px }
   .categories button { flex: none }
   .search input { font-size: 1rem }
-  .term summary { font-size: calc(var(--body-size) * .92) }
-  .term summary strong { font-size: 1.17em }
-  .book-page .page-title .cards { width: 42px; height: 42px }
-  .term summary { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 10px }
-  .term summary > span:first-child { display: contents }
-  .term summary strong { margin: 0 }
-  .term-description { grid-column: 1 / -1; grid-row: 2 }
-  .term-preview img { width: clamp(64px, 19vw, 98px); height: auto }
-  .term-preview .play { width: 16px; height: 16px; right: 2px; bottom: 2px }
-  .term[open] summary { grid-template-columns: minmax(0,1fr) auto }
-  .book-page .page-title { padding-right: 75px }
   .page-title p { font-size: .88rem }
   .flash-actions button { font-size: .87rem; gap: 4px }
   .flip > strong { font-size: 1.65em }

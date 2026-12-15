@@ -1,3 +1,4 @@
+import { vocabulary } from './vocabulary.mjs'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 
@@ -10,7 +11,7 @@ for (const asset of ['index.html', 'privacy.html', '404.html', 'art', 'fonts', '
 }
 const { modules, glossary } = JSON.parse(readFileSync('../../packages/curriculum/dist/curriculum.json'))
 cpSync('../../packages/curriculum/public/media', 'dist/media', { recursive: true })
-writeFileSync('dist/curriculum.json', JSON.stringify({ modules, glossary }))
+writeFileSync('dist/curriculum.json', JSON.stringify({ modules, glossary: [...glossary, ...vocabulary] }))
 
 // Derive both the offline inventory and cache name from this specific build.
 const files = readdirSync('dist', { recursive: true, withFileTypes: true })

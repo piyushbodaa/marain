@@ -1,9 +1,10 @@
+import { quizView, wordQuiz } from './word-quiz.js'
 import { blank, finish, mark, today } from './engine.js'
 import { icon } from './icons.js'
 import { header, inline, settings, story } from './ui.js'
 import { destination, learn, reader, savedPage } from './learn.js'
 import { newCheck, practice } from './practice.js'
-import { browse, deck, definition, flashcard, phrasebook } from './phrasebook.js'
+import { browse, deck, definition, flashcard, dictionary } from './dictionary.js'
 import { progress } from './progress.js'
 import { setupVisuals } from './visual.js'
 
@@ -11,7 +12,7 @@ const $ = selector => document.querySelector(selector)
 const main = $('main')
 const dialog = $('dialog')
 const storageKey = 'marain.progress.v1'
-let course, units, terms, state, page, unit, chapter, attempt
+let quiz, course, units, terms, state, page, unit, chapter, attempt
 let origin, slide, notification, cached = false
 let day = today()
 const book = { query: '', category: 'all', index: 0, flipped: false }
@@ -70,7 +71,7 @@ function cacheStatus() {
 }
 
 function updateHeader() {
-  const active = page === 'flashcards' ? 'phrasebook' : ['phrasebook', 'saved', 'progress'].includes(page) ? page : 'learn'
+  const active = page === 'flashcards' ? 'dictionary' : ['dictionary', 'saved', 'progress'].includes(page) ? page : 'learn'
   $('header').innerHTML = header(state, active)
 }
 
@@ -83,9 +84,9 @@ function render() {
   updateHeader()
   switch (page) {
     case 'saved': main.innerHTML = savedPage(state, units); break
-    case 'phrasebook':
+    case 'dictionary':
     case 'flashcards': {
-      main.innerHTML = phrasebook(state, terms, book, page === 'flashcards')
+      main.innerHTML = dictionary(state, terms, book, page === 'flashcards')
       const active = $('.categories [aria-pressed=true]')
       const tabs = $('.categories')
       tabs.scrollLeft = active.getBoundingClientRect().left - tabs.getBoundingClientRect().left - tabs.clientWidth / 3
@@ -108,14 +109,14 @@ function route() {
   if (target === 'lesson' && page !== 'lesson') origin = page
   unit = units.find(item => String(item.number) === u)
   chapter = unit?.chapters.find(item => String(item.number) === c)
-  page = target || 'learn'
+  page = target === 'phrasebook' ? 'dictionary' : target || 'learn'
   if ((['lesson', 'practice'].includes(page) && !chapter) || (page === 'mastery' && !unit)) page = 'learn'
   if (page === 'mastery') chapter = undefined
   if (page === 'lesson') {
     state.lastLesson = chapter.id
     save()
   }
-  const entry = page === 'phrasebook' && terms.find(t => t.id === u)
+  const entry = page === 'dictionary' && terms.find(t => t.id === u)
   if (entry) Object.assign(book, { category: entry.category, query: '', index: 0, flipped: false })
   attempt = newCheck()
   document.body.dataset.page = page
@@ -155,7 +156,15 @@ function onClick(event) {
   const button = event.target.closest('button')
   if (!button) return
   const { save: id, pref, action, term, option, topic } = button.dataset
-  if (id) {
+  if (button.dataset.letter) {
+    document.getElementById('letter-' + button.dataset.letter).focus()
+  } else if (button.dataset.answer !== undefined && quiz?.choice === null) {
+    const question = quiz.questions[quiz.index]
+    quiz.choice = Number(button.dataset.answer)
+    if (question.options[quiz.choice] === question.answer) quiz.score++
+    modal(quizView(quiz))
+    dialog.querySelector('[data-action="word-next"]').focus()
+  } else if (id) {
     const remove = state.saved.includes(id)
     if (remove) state.saved = state.saved.filter(value => value !== id)
     else state.saved.push(id)
@@ -177,7 +186,7 @@ function onClick(event) {
     readingProgress()
   } else if (term) {
     const t = terms.find(t => t.id === term)
-    modal(`<div class="eyebrow">Phrasebook</div><h2 id="dialog-title">${inline(t.term)}</h2>
+    modal(`<div class="eyebrow">Dictionary</div><h2 id="dialog-title">${inline(t.term)}</h2>
       <p>${inline(t.shortDef)}</p>${definition(t)}`)
   } else if (topic || action === 'clear') {
     book.category = topic ?? 'all'
@@ -191,6 +200,17 @@ function onClick(event) {
     document.querySelectorAll('[data-option]').forEach(el => el.setAttribute('aria-pressed', String(el === button)))
     $('[data-action="check"]').disabled = false
   } else switch (action) {
+    case 'word-quiz':
+      quiz = wordQuiz(terms)
+      modal(quizView(quiz))
+      dialog.querySelector('[data-answer]').focus()
+      break
+    case 'word-next':
+      quiz.index++
+      quiz.choice = null
+      modal(quizView(quiz))
+      dialog.querySelector('.word-options button').focus()
+      break
     case 'dismiss': dialog.close(); break
     case 'settings': modal(settings(state)); break
     case 'story': slide = 0; modal(story(slide)); break
