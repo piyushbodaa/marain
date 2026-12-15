@@ -15,7 +15,7 @@ test('every dictionary entry is browsable and has a usable answer card', () => {
   assert.equal(new Set(glossary.map(t => t.term)).size, glossary.length)
   assert.equal(glossary.length, 3000)
   assert.equal(html.match(/data-letter=/g).length, 27)
-  assert.match(html, /Which word doesn’t belong/)
+  assert.match(html, /id="word-question"/)
   assert.equal(html.match(/data-answer=/g).length, 4)
   assert.ok(html.indexOf('id="word-quiz"') < html.indexOf('id="terms"'))
   const ids = new Set(Array.from(html.matchAll(/id="term-([^"]+)"/g), m => m[1]))
@@ -55,4 +55,36 @@ test('the clean dictionary URL is published and available offline', () => {
   assert.ok(file('sitemap.xml').includes('<loc>https://marain.fun/dictionary</loc>'))
   assert.ok(file('sw.js').includes('"/dictionary"'))
   assert.ok(dictionary(blank(), glossary, view, true).includes('href="/dictionary"'))
+})
+
+test('quiz rotation covers 100 distinct questions before repeating, including across reloads', async t => {
+  const storage = new Map()
+  globalThis.window = { localStorage: {
+    getItem: key => storage.get(key) ?? null,
+    setItem: (key, value) => storage.set(key, value),
+  } }
+  t.after(() => { delete globalThis.window })
+  let previous = []
+  for (let cycle = 0; cycle < 2; cycle++) {
+    const seen = new Set()
+    for (let round = 0; round < 20; round++) {
+      const { wordQuiz } = await import(`../js/word-quiz.js?reload=${cycle}-${round}`)
+      const { questions } = wordQuiz(glossary)
+      assert.equal(questions.length, 5)
+      for (const { prompt, options, answer } of questions) {
+        assert.ok(!previous.includes(prompt), prompt)
+        assert.ok(!seen.has(prompt), prompt)
+        assert.equal(new Set(options.map(t => t.term.split(' (')[0])).size, 4)
+        assert.ok(options.includes(answer))
+        seen.add(prompt)
+      }
+      previous = questions.map(q => q.prompt)
+    }
+    assert.equal(seen.size, 100)
+  }
+})
+
+test('retries still rotate when browser storage is unavailable', () => {
+  const first = wordQuiz(glossary).questions.map(q => q.prompt)
+  assert.ok(wordQuiz(glossary).questions.every(q => !first.includes(q.prompt)))
 })

@@ -86,7 +86,7 @@ function render() {
     case 'saved': main.innerHTML = savedPage(state, units); break
     case 'dictionary':
     case 'flashcards': {
-      quiz ??= wordQuiz(terms)
+      if (page === 'dictionary') quiz ??= wordQuiz(terms)
       main.innerHTML = dictionary(state, terms, book, page === 'flashcards', quiz)
       const active = $('.categories [aria-pressed=true]')
       const tabs = $('.categories')
