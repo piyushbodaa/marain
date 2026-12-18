@@ -13,7 +13,7 @@ test('every dictionary entry is browsable and has a usable answer card', () => {
   const html = dictionary(blank(), glossary, view, false)
   assert.equal(new Set(glossary.map(t => t.id)).size, glossary.length)
   assert.equal(new Set(glossary.map(t => t.term)).size, glossary.length)
-  assert.equal(glossary.length, 3000)
+  assert.equal(glossary.length, 1000)
   assert.equal(html.match(/data-letter=/g).length, 27)
   assert.match(html, /id="word-question"/)
   assert.equal(html.match(/data-answer=/g).length, 4)
@@ -57,7 +57,7 @@ test('the clean dictionary URL is published and available offline', () => {
   assert.ok(dictionary(blank(), glossary, view, true).includes('href="/dictionary"'))
 })
 
-test('quiz rotation covers 100 distinct questions before repeating, including across reloads', async t => {
+test('quiz rotation covers every term once before repeating, including across reloads', async t => {
   const storage = new Map()
   globalThis.window = { localStorage: {
     getItem: key => storage.get(key) ?? null,
@@ -67,7 +67,8 @@ test('quiz rotation covers 100 distinct questions before repeating, including ac
   let previous = []
   for (let cycle = 0; cycle < 2; cycle++) {
     const seen = new Set()
-    for (let round = 0; round < 20; round++) {
+    const answers = new Set()
+    for (let round = 0; round < glossary.length / 5; round++) {
       const { wordQuiz } = await import(`../js/word-quiz.js?reload=${cycle}-${round}`)
       const { questions } = wordQuiz(glossary)
       assert.equal(questions.length, 5)
@@ -76,11 +77,15 @@ test('quiz rotation covers 100 distinct questions before repeating, including ac
         assert.ok(!seen.has(prompt), prompt)
         assert.equal(new Set(options.map(t => t.term.split(' (')[0])).size, 4)
         assert.ok(options.includes(answer))
+        for (const option of options) assert.ok(glossary.includes(option))
+        if (answer.term === 'Phoneme') assert.doesNotMatch(prompt, /phonemes?/i)
+        answers.add(answer.id)
         seen.add(prompt)
       }
       previous = questions.map(q => q.prompt)
     }
-    assert.equal(seen.size, 100)
+    assert.equal(seen.size, glossary.length)
+    assert.equal(answers.size, glossary.length)
   }
 })
 

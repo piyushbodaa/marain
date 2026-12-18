@@ -16,7 +16,7 @@ writeFileSync('dist/curriculum.json', JSON.stringify({ modules, glossary: [...gl
 
 // Vercel cleanUrls serves this file directly at /dictionary, including on reload.
 const title = 'AI dictionary — Marain'
-const description = 'Browse 3,000 AI terms and definitions, test your vocabulary with five questions, and study with flashcards.'
+const description = 'Browse 1,000 AI terms and definitions, test your vocabulary with five questions, and study with flashcards.'
 const dictionary = readFileSync('index.html', 'utf8')
   .replaceAll('https://marain.fun/"', 'https://marain.fun/dictionary"')
   .replaceAll('Marain — Learn the language of AI', title)

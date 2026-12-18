@@ -115,10 +115,10 @@ function shuffle(items) {
 }
 
 const historyKey = 'marain.dictionary.questions.v1'
-const byId = new Map(scenarios.map(row => [row[1], row]))
+const scenarioById = new Map(scenarios.map(row => [row[1], row]))
 let memory = []
 
-function nextRound() {
+function nextRound(byId) {
   // Read again on each attempt so other tabs and reloads share the rotation.
   let seen = memory
   try {
@@ -127,7 +127,8 @@ function nextRound() {
   } catch { /* Storage may be disabled. Keep rotating in this tab. */ }
 
   seen = [...new Set(seen)].filter(id => byId.has(id))
-  const remaining = [...byId.keys()].filter(id => !seen.includes(id))
+  const used = new Set(seen)
+  const remaining = [...byId.keys()].filter(id => !used.has(id))
   const round = shuffle(remaining).slice(0, 5)
   if (round.length < 5) {
     // Begin a new cycle with older questions, never the previous round.
@@ -142,11 +143,30 @@ function nextRound() {
   return round.map(id => byId.get(id))
 }
 
+function definitionQuestion(answer, terms) {
+  // Some textbook definitions name the term in the explanation.
+  const name = answer.term.split(' (')[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const first = answer.shortDef.split(/(?<=\.)\s+(?=[A-Z])/)[0]
+  const definition = first.length >= 80 ? first : answer.shortDef
+  const clue = definition.replace(new RegExp(`\\b${name}s?\\b`, 'gi'), '____')
+  // Avoid close synonyms from the same topic as alternative answers.
+  const others = shuffle(terms.filter(t => t.category !== answer.category)).slice(0, 3)
+  return {
+    prompt: `Which term matches this definition? ${clue}`,
+    answer,
+    options: shuffle([answer, ...others]),
+    explanation: answer.example ?? (clue === answer.shortDef ? '' : answer.shortDef),
+  }
+}
+
 export function wordQuiz(terms) {
-  const questions = nextRound().map(([prompt, correct, a, b, c, explanation]) => {
-    const ids = [correct, a, b, c]
-    const choices = ids.map(id => terms.find(t => t.id === id))
-    return { prompt, explanation, answer: choices[0], options: shuffle(choices) }
+  const byId = new Map(terms.map(t => [t.id, t]))
+  const questions = nextRound(byId).map(answer => {
+    const scenario = scenarioById.get(answer.id)
+    if (!scenario) return definitionQuestion(answer, terms)
+    const [prompt, , a, b, c, explanation] = scenario
+    const options = shuffle([answer, byId.get(a), byId.get(b), byId.get(c)])
+    return { prompt, explanation, answer, options }
   })
   return { questions, index: 0, score: 0, choice: null }
 }
