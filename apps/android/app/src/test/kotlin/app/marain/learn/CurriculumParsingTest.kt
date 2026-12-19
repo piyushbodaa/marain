@@ -197,7 +197,7 @@ class CurriculumParsingTest {
     assertEquals(1, unit1.number)
     assertNull("Unit 1 must not point to a desktop recommendedLabId", unit1.recommendedLabId)
     assertTrue("Unit 1 must be phone-only", unit1.isPhoneOnly)
-    assertTrue("Unit 1 estimatedMinutes should be <= 6 for a crisp ~5-min flow", unit1.estimatedMinutes <= 6)
+    assertTrue("Unit 1 estimatedMinutes should be <= 8 for a quick ~8-min intro", unit1.estimatedMinutes <= 8)
     unit1.chapters.forEach { ch ->
       assertNull("Unit 1 chapter ${ch.id} must not point to a desktop lab", ch.relatedLabId)
     }

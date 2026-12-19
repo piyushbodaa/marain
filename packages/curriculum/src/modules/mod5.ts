@@ -8,7 +8,7 @@ export const MODULE_5: CurriculumModule = {
   subtitle: 'Conquer terminal anxiety and learn how to partner safely with AI coding CLIs inside a project folder.',
   icon: 'terminal',
   accentHex: '#EC4899',
-  estimatedMinutes: 18,
+  estimatedMinutes: 12,
   recommendedLabId: 'claude-cli',
   chapters: [
     {
@@ -17,7 +17,7 @@ export const MODULE_5: CurriculumModule = {
       moduleId: 'mod-5-claude-cli',
       number: 1,
       title: 'No-Fear Intro to the Terminal (CLI)',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'Movies make the terminal window look like hacker magic, yet it is just a text-based way to navigate folders. Learn the four everyday commands—and the real truth about terminal safety.',
@@ -114,7 +114,7 @@ export const MODULE_5: CurriculumModule = {
       moduleId: 'mod-5-claude-cli',
       number: 2,
       title: 'What Is Claude Code CLI & How to Scope It Safely',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'Claude Code (and sibling AI CLIs like Gemini CLI and Codex CLI) puts an AI agent inside your project folder—removing copy-paste gymnastics while requiring disciplined folder scoping.',
@@ -211,7 +211,7 @@ export const MODULE_5: CurriculumModule = {
       moduleId: 'mod-5-claude-cli',
       number: 3,
       title: 'Your First AI CLI Session: Explain, Edit, Review Diff & Undo',
-      readMinutes: 5,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'Follow the calm four-beat rhythm every confident AI builder uses: ask the AI to explain first, request one small edit, read the red-and-green diff before approving, and checkpoint safely with Git.',
@@ -308,7 +308,7 @@ export const MODULE_5: CurriculumModule = {
       moduleId: 'mod-5-claude-cli',
       number: 4,
       title: 'Power Workflows: Planning, Exact Errors, `/compact` & Command Safety',
-      readMinutes: 5,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'Level up from curious beginner to calm, security-minded builder with four everyday habits: plan before editing, share exact errors, compact context cleanly, and reject unsafe shell permissions.',

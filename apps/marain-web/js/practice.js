@@ -1,7 +1,7 @@
 import { icon } from './icons.js'
 import { grade, nextStep, passed, percent, questions, rank, required, unitCount } from './engine.js'
 import { inline, pad } from './ui.js'
-import { destination } from './learn.js'
+import { destination, lessonUrl } from './learn.js'
 import { reviewExample } from './visual.js'
 
 export function newCheck() {
@@ -16,7 +16,7 @@ export function practice(state, units, unit, chapter, attempt) {
   const index = answers.length - Number(checked)
   const q = list[index]
   const { correct, run } = grade(answers, item)
-  const exit = chapter ? `#lesson/${unit.number}/${chapter.number}` : `#learn/${unit.number}`
+  const exit = chapter ? lessonUrl(unit.number, chapter.number) : `/#learn/${unit.number}`
   if (result) return summary(state, units, unit, chapter, result, answers, exit)
   const right = choice === q.correctIndex
   return `<section class="narrow quiz">
@@ -25,7 +25,7 @@ export function practice(state, units, unit, chapter, attempt) {
       <div class="segments">${list.map((question, i) =>
         `<span class="${i < answers.length ? answers[i] === question.correctIndex ? 'correct' : 'incorrect' : i === index ? 'here' : ''}"></span>`
       ).join('')}</div>
-      ${chapter ? `<span class="text-btn">${icon('heart')} ${5 - answers.length + correct}</span>` : `<b>${correct} right</b>`}
+      <span class="status-badge" aria-label="${correct} of ${answers.length} answered correctly">${correct} right</span>
     </div>
     <div class="row"><span class="eyebrow">Unit ${pad(unit.number)} · ${chapter ? `Lesson ${chapter.number} practice` : 'Mastery check'}</span>
       <b>${index + 1} / ${total}</b></div>
@@ -55,9 +55,10 @@ export function practice(state, units, unit, chapter, attempt) {
 
 function nextLink(state, units, unit, chapter) {
   if (chapter) {
-    const next = unit.chapters[chapter.number] ?? unit.chapters.find(c => !passed(state, c))
-    if (next) return [`#lesson/${unit.number}/${next.number}`, `Go to lesson ${next.number}`]
-    if (!passed(state, unit.masteryCheck)) return [`#mastery/${unit.number}`, 'Take mastery check']
+    const next = unit.chapters.slice(chapter.number).find(c => !passed(state, c))
+      ?? unit.chapters.find(c => !passed(state, c))
+    if (next) return [lessonUrl(unit.number, next.number), `Go to lesson ${next.number}`]
+    if (!passed(state, unit.masteryCheck)) return [`/#mastery/${unit.number}`, 'Take mastery check']
   }
   const step = nextStep(state, units)
   return [destination(state, units), step.done ? 'View progress' : `Continue unit ${step.unit.number}`]
@@ -93,6 +94,6 @@ function summary(state, units, unit, chapter, result, answers, exit) {
       `<div class="panel review"><h3>${inline(q.question)}</h3>
       <p><b>${icon('check', 16)} ${inline(q.options[q.correctIndex])}</b></p><p>${inline(q.explanation)}</p>
       ${reviewExample(q)}</div>`).join('')}` : ''}
-    <a href="#learn" class="text-btn">${icon('back')} Learning path</a>
+    <a href="/" class="text-btn">${icon('back')} Learning path</a>
   </section>`
 }

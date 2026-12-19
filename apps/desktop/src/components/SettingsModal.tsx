@@ -149,16 +149,18 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const debounceTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const hasDesktopKeychain = Boolean(window.zero2ai?.saveApiKey);
+  const hasDesktopKeychain = Boolean((window.marain ?? window.zero2ai)?.saveApiKey);
 
   useEffect(() => {
     mountedRef.current = true;
+    const prevFocus = asModal && document.activeElement instanceof HTMLElement ? document.activeElement : null;
     return () => {
       mountedRef.current = false;
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
       if (debounceTimerRef.current) clearTimeout(debounceTimerRef.current);
+      prevFocus?.focus();
     };
-  }, []);
+  }, [asModal]);
 
   useEffect(() => {
     setDraft((prev) => ({
@@ -185,8 +187,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
 
   useEffect(() => {
     let active = true;
-    if (window.zero2ai?.getEnvironmentInfo) {
-      window.zero2ai
+    const bridge = window.marain ?? window.zero2ai;
+    if (bridge?.getEnvironmentInfo) {
+      bridge
         .getEnvironmentInfo()
         .then((info) => {
           if (active) setEnvInfo(info);
@@ -332,7 +335,8 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     setTesting(true);
     setTestResult(null);
 
-    if (!window.zero2ai?.testProviderCall) {
+    const bridge = window.marain ?? window.zero2ai;
+    if (!bridge?.testProviderCall) {
       setTesting(false);
       setTestResult({
         ok: false,
@@ -343,7 +347,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
     }
 
     try {
-      const res = await window.zero2ai.testProviderCall({
+      const res = await bridge.testProviderCall({
         provider: draft.provider,
         // Only send unsaved draft key if user typed one; otherwise main process injects decrypted safeStorage key
         apiKey: draft.provider === 'ollama' ? undefined : pendingKey.trim() || undefined,
@@ -623,7 +627,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
               )}
 
               <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
-                Tip: Always set a $5 monthly spending cap in your provider dashboard!
+                {draft.provider === 'gemini'
+                  ? 'Tip: On Google Cloud/Gemini, billing budgets send email alerts only—they do not auto-stop charges. Use free-tier limits or set strict API quota caps.'
+                  : 'Tip: Use prepaid credits with Auto-Recharge OFF and set a low monthly spend cap (e.g. $5) in your provider dashboard.'}
               </p>
             </div>
           ) : (
@@ -737,10 +743,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({
             <HardDrive className="h-4 w-4 text-blue-600 dark:text-blue-400" />
             Local Workspace &amp; Developer Tools
           </h3>
-          {envInfo && window.zero2ai?.openPath && (
+          {envInfo && (window.marain ?? window.zero2ai)?.openPath && (
             <button
               type="button"
-              onClick={() => window.zero2ai?.openPath(envInfo.defaultWorkspace)}
+              onClick={() => (window.marain ?? window.zero2ai)?.openPath(envInfo.defaultWorkspace)}
               className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-[#FAFAF7] px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
             >
               <FolderOpen className="h-3.5 w-3.5" />

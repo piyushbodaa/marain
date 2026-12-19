@@ -14,8 +14,7 @@ export function visual(example) {
     <img loading="lazy" decoding="async" width="1280" height="640" src="${image}" alt="${esc(alt)}">
     <figcaption>
       <span>${esc(caption)}${credit}</span>
-      ${seconds ? `<button class="play-demo" data-clip="/media/${encodeURIComponent(id)}.mp4"
-        aria-label="Play demo, ${seconds} seconds">${icon('play', 16)} Play demo <span>${time(seconds)}</span></button>` : ''}
+      ${seconds ? `<button class="play-demo" data-clip="/media/${encodeURIComponent(id)}.mp4">${icon('play', 16)} Play demo <span aria-hidden="true">${time(seconds)}</span><span class="sr-only">, ${seconds} seconds</span></button>` : ''}
       <button class="icon-btn" data-zoom aria-label="Enlarge image">${icon('zoom', 19)}</button>
     </figcaption>
   </figure>`
@@ -50,7 +49,6 @@ function startDemo(button) {
   seek.value = 0
   const clock = document.createElement('span')
   button.after(seek, clock)
-  button.removeAttribute('aria-label')
 
   function update() {
     const label = video.ended ? 'Replay' : video.paused ? 'Play' : 'Pause'
@@ -79,7 +77,10 @@ function startDemo(button) {
   video.addEventListener('loadedmetadata', position)
   video.addEventListener('error', () => {
     restore()
-    button.replaceWith('Video unavailable')
+    const unavailable = document.createElement('span')
+    unavailable.className = 'status-muted'
+    unavailable.textContent = 'Video unavailable'
+    button.replaceWith(unavailable)
   })
   zoom.innerHTML = icon('fullscreen', 18)
   zoom.setAttribute('aria-label', 'Toggle full screen')
@@ -99,7 +100,7 @@ function enlarge(button) {
   const figure = button.closest('figure')
   const video = figure.querySelector('video')
   if (video) {
-    if (document.fullscreenElement === figure) document.exitFullscreen()
+    if (document.fullscreenElement === figure) document.exitFullscreen().catch(() => {})
     else if (document.fullscreenEnabled) figure.requestFullscreen().catch(() => { video.controls = true })
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen()
     else video.controls = true
@@ -122,6 +123,7 @@ function enlarge(button) {
   viewport.append(image)
   dialog.append(description)
   document.body.append(dialog)
+  const syncToggle = () => { toggle.hidden = viewport.clientWidth >= 1280 }
   toggle.addEventListener('click', () => {
     const full = viewport.classList.toggle('actual-size')
     toggle.textContent = full ? 'Fit image' : 'Actual size'
@@ -130,9 +132,13 @@ function enlarge(button) {
   dialog.addEventListener('click', event => {
     if (event.target === dialog) dialog.close()
   })
-  dialog.addEventListener('close', () => dialog.remove(), { once: true })
+  window.addEventListener('resize', syncToggle)
+  dialog.addEventListener('close', () => {
+    window.removeEventListener('resize', syncToggle)
+    dialog.remove()
+  }, { once: true })
   dialog.showModal()
-  toggle.hidden = viewport.clientWidth >= 1280
+  syncToggle()
 }
 
 export function setupVisuals() {
@@ -145,6 +151,12 @@ export function setupVisuals() {
     document.querySelectorAll('.visual video').forEach(v => {
       if (v !== event.target) v.pause()
     })
+  }, true)
+  // Pause videos inside closing dialogs in all browsers (not just ones supporting dialog toggle).
+  document.addEventListener('close', event => {
+    if (event.target instanceof HTMLDialogElement) {
+      event.target.querySelectorAll('video').forEach(v => v.pause())
+    }
   }, true)
   document.addEventListener('toggle', event => {
     if (event.target.matches('dialog[open]')) {

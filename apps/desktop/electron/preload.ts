@@ -38,7 +38,10 @@ const studioBridgeApi = {
 
   getApiKeyStatus: () =>
     ipcRenderer.invoke('zero2ai:getApiKeyStatus'),
+
+  registerPreview: (html: string) =>
+    ipcRenderer.invoke('marain:registerPreview', html),
 };
 
-contextBridge.exposeInMainWorld('zero2ai', studioBridgeApi);
 contextBridge.exposeInMainWorld('marain', studioBridgeApi);
+contextBridge.exposeInMainWorld('zero2ai', studioBridgeApi);

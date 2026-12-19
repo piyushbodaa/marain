@@ -1,21 +1,24 @@
 import { icon } from './icons.js'
-import { completed, mastered, milestones, nextStep, percent, rank, streak, tiers, unitCount } from './engine.js'
+import { completed, mastered, milestones, percent, rank, streak, tiers, unitCount } from './engine.js'
 import { appearance, daily, inline, meter } from './ui.js'
 
 export function progress(state, { modules: units, glossary }) {
   const count = unitCount(state, units)
   const current = rank(count)
   const next = tiers.find(t => t.units > count)
-  const { unit } = nextStep(state, units)
-  const ratio = next ? (count - current.units + completed(state, unit) / (unit.chapters.length + 1)) /
-    (next.units - current.units) : 1
+  const unmastered = units.filter(u => !mastered(state, u))
+  const partial = next
+    ? unmastered.slice(0, next.units - count).reduce((sum, u) => sum + completed(state, u) / (u.chapters.length + 1), 0)
+    : 0
+  const ratio = next ? (count - current.units + partial) / (next.units - current.units) : 1
+  const currentStreak = streak(state)
   const stats = [
     [`${count} / ${units.length}`, 'Units mastered'],
     [`${units.reduce((n, u) => n + completed(state, u), 0)} / ${units.flatMap(u => u.chapters).length}`, 'Lessons passed'],
-    [state.answered ? `${percent(state.correct, state.answered)}%` : '—', `Accuracy · ${state.answered} questions`],
-    [`${streak(state)} days`, `Streak · Best ${state.longest}`],
-    [state.xp, `Total XP · Best combo ${state.combo}`],
-    [`${state.phrases.length} / ${glossary.length}`, 'Terms mastered'],
+    [state.answered ? `${percent(state.correct, state.answered)}%` : '—', `Accuracy · ${state.answered} ${state.answered === 1 ? 'question' : 'questions'}`],
+    [`${currentStreak} ${currentStreak === 1 ? 'day' : 'days'}`, `Streak · Best ${state.longest}`],
+    [state.xp.toLocaleString('en-US'), `Total XP · Best combo ${state.combo}`],
+    [`${state.phrases.length.toLocaleString('en-US')} / ${glossary.length.toLocaleString('en-US')}`, 'Terms mastered'],
   ]
   return `<div class="page-title"><h1>Progress</h1></div>
   <div class="dashboard stats-page">
@@ -36,7 +39,7 @@ export function progress(state, { modules: units, glossary }) {
           const pass = mastered(state, u)
           const n = completed(state, u)
           const ready = n === u.chapters.length && !pass
-          return `<a href="#${ready ? 'mastery' : 'learn'}/${u.number}" class="link-row">
+          return `<a href="/#${ready ? 'mastery' : 'learn'}/${u.number}" class="link-row">
             <span class="unit-icon u${u.number}">${pass ? icon('check') : u.number}</span>
             <span>${inline(u.title)}
               <small>${pass ? `Mastered · ${state.scores[u.masteryCheck.id]}/${u.masteryCheck.questions.length}` : ready ? 'Take mastery check' : `${n} / ${u.chapters.length} lessons passed`}</small>

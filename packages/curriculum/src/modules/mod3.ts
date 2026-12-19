@@ -8,7 +8,7 @@ export const MODULE_3: CurriculumModule = {
   subtitle: 'Demystify subscriptions vs. pay-as-you-go credits, API key hygiene, real billing safeguards, and free local AI.',
   icon: 'key',
   accentHex: '#F59E0B',
-  estimatedMinutes: 17,
+  estimatedMinutes: 12,
   recommendedLabId: 'api-credits',
   chapters: [
     {
@@ -17,7 +17,7 @@ export const MODULE_3: CurriculumModule = {
       moduleId: 'mod-3-credits-keys',
       number: 1,
       title: 'Chat Subscriptions vs. Pay-As-You-Go AI Credits',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'Paying $20/month for ChatGPT Plus or Claude Pro is completely separate from developer API billing. Learn how prepaid credits, postpaid cloud billing, and spending safeguards really work.',
@@ -113,7 +113,7 @@ export const MODULE_3: CurriculumModule = {
       moduleId: 'mod-3-credits-keys',
       number: 2,
       title: 'What Is an API & an API Key? (The Waiter and the Pass)',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'An API is a clean digital doorway for software to talk to software, and an API key is the secret credential proving which project and billing account placed the order.',
@@ -210,7 +210,7 @@ export const MODULE_3: CurriculumModule = {
       moduleId: 'mod-3-credits-keys',
       number: 3,
       title: 'Keeping API Keys Safe: `.env` Truths, Frontends & Limits',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'A `.env` file is useful—not magic armor. Learn the real security rules pros follow: keep keys off frontends, understand what `.env` and `.gitignore` actually protect, and layer your cost limits.',
@@ -307,7 +307,7 @@ export const MODULE_3: CurriculumModule = {
       moduleId: 'mod-3-credits-keys',
       number: 4,
       title: 'Reading Token Pricing & Free Local Models Like Ollama',
-      readMinutes: 5,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'AI pricing tables look cryptic until you learn one trick: reading "per 1M tokens" and distinguishing input vs. output costs. Plus, learn how open-weights tools like Ollama run real AI locally for $0.',

@@ -163,7 +163,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
     {
       id: 1,
       kind: 'system',
-      text: `Real Linux Safe Sandbox ready. Runs safe whitelisted commands inside ${DOJO_ROOT}.`,
+      text: `Desktop Safe Sandbox ready. Runs safe whitelisted commands inside ${DOJO_ROOT}.`,
     },
   ]);
 
@@ -181,7 +181,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
                   {
                     id: 1,
                     kind: 'system',
-                    text: `Real Linux Safe Sandbox ready. Runs safe whitelisted commands inside ${info.defaultWorkspace}.`,
+                    text: `Desktop Safe Sandbox ready. Runs safe whitelisted commands inside ${info.defaultWorkspace}.`,
                   },
                 ]
               : prev
@@ -679,7 +679,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
           }`}
         >
           <Wrench className="h-4 w-4" />
-          Real Linux Terminal Sandbox
+          Desktop Terminal Sandbox
         </button>
       </div>
 
@@ -964,7 +964,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
                 </p>
               </div>
               <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                {envInfo?.isDesktopApp ? 'Connected to Linux Desktop Bridge' : 'Browser Preview Fallback Mode'}
+                {envInfo?.isDesktopApp ? 'Connected to Desktop Bridge' : 'Browser Preview Fallback Mode'}
               </span>
             </div>
 
@@ -1056,7 +1056,7 @@ export const ClaudeCliLab: React.FC<LabProps> = ({
               <span className="font-mono text-xs font-bold text-teal-400">$</span>
               <input
                 type="text"
-                aria-label="Linux sandbox command input"
+                aria-label="Desktop sandbox command input"
                 value={sandboxInput}
                 onChange={(e) => setSandboxInput(e.target.value)}
                 disabled={sandboxBusy}

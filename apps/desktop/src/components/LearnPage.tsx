@@ -731,14 +731,19 @@ export const LearnPage: React.FC<LearnPageProps> = ({
 
   useEffect(() => {
     if (!activeGlossaryModal) return;
+    const prevFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
+        if (document.querySelector('dialog[open]')) return;
         e.preventDefault();
         setActiveGlossaryModal(null);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      prevFocus?.focus();
+    };
   }, [activeGlossaryModal]);
 
   const completedChapterSet = useMemo(

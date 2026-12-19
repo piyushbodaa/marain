@@ -22,7 +22,7 @@ const WINDOWS_RESERVED_RE = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
 const SHELL_META_RE = /[&|;><`$()\r\n\0]/;
 const CONTROL_CHAR_RE = /[\x00-\x08\x0b-\x1f\x7f]/;
 const DEEP_TRAVERSAL_RE = /\.\.[/\\]\.\./;
-const SENSITIVE_DOT_SEGMENT_RE = /^\.(ssh|gnupg|aws|kube|docker|netrc|bashrc|zshrc|profile)$/i;
+export const SENSITIVE_DOT_SEGMENT_RE = /^\.(git|ssh|gnupg|aws|kube|docker|netrc|bashrc|zshrc|profile)$/i;
 const SAFE_MODEL_RE = /^[A-Za-z0-9._:/-]{1,128}$/;
 const SAFE_GIT_REF_RE = /^[A-Za-z0-9][A-Za-z0-9._~^/-]{0,63}$/;
 const SAFE_BRANCH_RE = /^[A-Za-z0-9][A-Za-z0-9._/-]{0,63}$/;
@@ -132,9 +132,23 @@ export function buildSafeEnv(
     return safe;
   }
 
+  const home = env.HOME || os.homedir();
+  const basePath = env.PATH || '/usr/local/bin:/usr/bin:/bin';
+  const extraDirs = [
+    '/opt/homebrew/bin',
+    '/opt/homebrew/sbin',
+    '/usr/local/bin',
+    path.posix.join(home, '.local', 'bin'),
+    path.posix.join(home, '.npm-global', 'bin'),
+  ];
+  const segments = basePath.split(':').filter(Boolean);
+  for (const dir of extraDirs) {
+    if (!segments.includes(dir)) segments.push(dir);
+  }
+
   return {
-    PATH: env.PATH || '/usr/local/bin:/usr/bin:/bin',
-    HOME: os.homedir(),
+    PATH: segments.join(':'),
+    HOME: home,
     LANG: env.LANG || 'en_US.UTF-8',
     TERM: 'xterm-256color',
   };
@@ -723,7 +737,15 @@ export function resolveSafePathArg(
 
 export type SafeCommandPlan =
   | { kind: 'cd'; targetDir: string }
-  | { kind: 'builtin'; command: string; args: string[]; paths: string[]; flags: Set<string>; lineCount?: number }
+  | {
+      kind: 'builtin';
+      command: string;
+      args: string[];
+      paths: string[];
+      flags: Set<string>;
+      lineCount?: number;
+      findOpts?: { maxDepth: number; type?: 'f' | 'd'; name?: string };
+    }
   | { kind: 'execFile'; binary: string; args: string[] };
 
 export function validateSafeCommandPlan(
@@ -1014,8 +1036,8 @@ export function validateSafeCommandPlan(
   }
 
   if (binary === 'find') {
-    // Allow strictly read-only find inside workspace; block -exec, -execdir, -ok, -delete, -fprint, etc.
-    const safeArgs: string[] = [];
+    // Run find as a cross-platform Node builtin (avoids Windows System32\find.exe and symlink traversal).
+    let rootPath = realWorkingDir;
     let i = 0;
     if (rest.length > 0 && !rest[0].startsWith('-')) {
       const target = resolveSafePathArg(rest[0], realWorkingDir, realWorkspace, {
@@ -1024,11 +1046,13 @@ export function validateSafeCommandPlan(
         homeDir,
       });
       if (!target.ok) return target;
-      safeArgs.push(path.relative(realWorkingDir, target.resolvedPath) || '.');
+      rootPath = target.resolvedPath;
       i = 1;
-    } else {
-      safeArgs.push('.');
     }
+
+    let maxDepth = 5;
+    let typeFilter: 'f' | 'd' | undefined;
+    let nameFilter: string | undefined;
 
     while (i < rest.length) {
       const flag = rest[i];
@@ -1037,21 +1061,21 @@ export function validateSafeCommandPlan(
         if (!val || !/^[1-5]$/.test(val)) {
           return { ok: false, error: 'find -maxdepth must be between 1 and 5.' };
         }
-        safeArgs.push('-maxdepth', val);
+        maxDepth = Number(val);
         i += 2;
       } else if (flag === '-type') {
         const val = rest[i + 1];
         if (val !== 'f' && val !== 'd') {
           return { ok: false, error: 'find -type only allows f or d.' };
         }
-        safeArgs.push('-type', val);
+        typeFilter = val;
         i += 2;
       } else if (flag === '-name') {
         const val = rest[i + 1];
         if (!val || val.startsWith('-') || !/^[A-Za-z0-9._-]+$/.test(val)) {
           return { ok: false, error: 'find -name requires a simple filename.' };
         }
-        safeArgs.push('-name', val);
+        nameFilter = val;
         i += 2;
       } else {
         return {
@@ -1060,7 +1084,17 @@ export function validateSafeCommandPlan(
         };
       }
     }
-    return { ok: true, plan: { kind: 'execFile', binary: 'find', args: safeArgs } };
+    return {
+      ok: true,
+      plan: {
+        kind: 'builtin',
+        command: 'find',
+        args: rest,
+        paths: [rootPath],
+        flags: new Set(),
+        findOpts: { maxDepth, type: typeFilter, name: nameFilter },
+      },
+    };
   }
 
   if (binary === 'git') {

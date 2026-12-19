@@ -31,6 +31,8 @@ class MarainViewModel(application: Application) : AndroidViewModel(application) 
   private val appContext = application.applicationContext
   private val curriculumRepository = CurriculumRepository(appContext)
 
+  private val progressLock = Any()
+
   @Volatile
   private var progressRepository: ProgressRepository? = null
   private var progressCollectionJob: Job? = null
@@ -46,7 +48,16 @@ class MarainViewModel(application: Application) : AndroidViewModel(application) 
   val todayEpochDay: StateFlow<Long> = _todayEpochDay.asStateFlow()
 
   init {
+    cleanupStaleDemoCache()
     loadInitialData()
+  }
+
+  private fun cleanupStaleDemoCache() {
+    viewModelScope.launch(Dispatchers.IO) {
+      appContext.cacheDir
+        ?.listFiles { file -> file.isFile && file.name.startsWith("demo-") && file.name.endsWith(".mp4") }
+        ?.forEach { file -> file.delete() }
+    }
   }
 
   fun retryLoadCurriculum() {
@@ -127,7 +138,7 @@ class MarainViewModel(application: Application) : AndroidViewModel(application) 
         val loadedRepo = withContext(Dispatchers.IO) {
           ProgressRepository(appContext)
         }
-        attachProgressRepository(loadedRepo)
+        attachProgressRepositoryIfAbsent(loadedRepo)
       }
 
       val result = withContext(Dispatchers.IO) {
@@ -147,23 +158,25 @@ class MarainViewModel(application: Application) : AndroidViewModel(application) 
     }
   }
 
-  private fun attachProgressRepository(repo: ProgressRepository) {
-    progressRepository = repo
-    _progress.value = repo.progress.value
-    _todayEpochDay.value = repo.currentEpochDay()
-    if (progressCollectionJob == null) {
-      progressCollectionJob = viewModelScope.launch {
-        repo.progress.collect { state ->
-          _progress.value = state
-        }
+  private fun attachProgressRepositoryIfAbsent(candidate: ProgressRepository): ProgressRepository {
+    val attached = synchronized(progressLock) {
+      progressRepository?.let { return it }
+      progressRepository = candidate
+      candidate
+    }
+    _progress.value = attached.progress.value
+    _todayEpochDay.value = attached.currentEpochDay()
+    progressCollectionJob?.cancel()
+    progressCollectionJob = viewModelScope.launch {
+      attached.progress.collect { state ->
+        _progress.value = state
       }
     }
+    return attached
   }
 
   private fun requireProgressRepository(): ProgressRepository {
     progressRepository?.let { return it }
-    val created = ProgressRepository(appContext)
-    attachProgressRepository(created)
-    return created
+    return attachProgressRepositoryIfAbsent(ProgressRepository(appContext))
   }
 }

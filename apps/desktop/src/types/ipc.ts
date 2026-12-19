@@ -141,6 +141,7 @@ export interface Zero2AIBridge {
   saveApiKey: (provider: ProviderId, apiKey: string) => Promise<SaveApiKeyResult>;
   clearApiKey: (provider: ProviderId) => Promise<ClearApiKeyResult>;
   getApiKeyStatus: () => Promise<ApiKeyStatusMap>;
+  registerPreview?: (html: string) => Promise<string>;
 }
 
 export type MarainBridge = Zero2AIBridge;

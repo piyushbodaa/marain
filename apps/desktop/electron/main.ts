@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, safeStorage, session, shell } from 'electron';
+import { app, BrowserWindow, ipcMain, protocol, safeStorage, session, shell } from 'electron';
 import * as crypto from 'node:crypto';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
@@ -17,6 +17,7 @@ import {
   PINNED_PROVIDER_BASE_URLS,
   resolveSafeWorkingDir,
   scrubSecretsFromText,
+  SENSITIVE_DOT_SEGMENT_RE,
   truncateOutput,
   validateExportProjectPlan,
   validateModelName,
@@ -28,10 +29,19 @@ import {
   type SafeCommandPlan,
 } from './security';
 
+protocol.registerSchemesAsPrivileged([
+  {
+    scheme: 'marain-preview',
+    privileges: { standard: true, secure: true, supportFetchAPI: false },
+  },
+]);
+
 const execFileAsync = promisify(execFile);
 
 const COMMAND_TIMEOUT_MS = 15_000;
 const MAX_BUILTIN_FILE_BYTES = 2 * 1024 * 1024; // 2 MB cap for cat/head/tail/wc
+const MAX_PREVIEW_HTML_BYTES = 2 * 1024 * 1024;
+const MAX_PREVIEW_ENTRIES = 12;
 const CLOUD_PROVIDERS: ReadonlySet<CloudProviderId> = new Set(['openai', 'anthropic', 'gemini']);
 const ALL_PROVIDERS: ReadonlyArray<ProviderId> = ['openai', 'anthropic', 'gemini', 'ollama'];
 
@@ -41,6 +51,9 @@ const ACTIVE_DEV_ORIGIN = getValidatedDevServerUrl(app.isPackaged, process.env.V
 let mainWindow: BrowserWindow | null = null;
 let progressWriteChain: Promise<void> = Promise.resolve();
 let secretsWriteChain: Promise<void> = Promise.resolve();
+
+// Bounded store of sandboxed Lab 5/6 preview HTML documents served over marain-preview://
+const previewStore = new Map<string, string>();
 
 // In-memory fallback ONLY if OS keychain encryption (safeStorage) is unavailable.
 // Never written to disk in plaintext.
@@ -397,9 +410,61 @@ function formatModeShort(st: fs.Stats): string {
   return prefix + perms;
 }
 
+function copyFileNoFollow(src: string, dst: string): void {
+  const noFollow = fs.constants.O_NOFOLLOW ?? 0;
+  const srcFd = fs.openSync(src, fs.constants.O_RDONLY | noFollow);
+  try {
+    const st = fs.fstatSync(srcFd);
+    if (!st.isFile()) {
+      throw new Error('Source is not a regular file.');
+    }
+    if (st.size > MAX_BUILTIN_FILE_BYTES) {
+      throw new Error('File exceeds the 2 MB copy safety limit.');
+    }
+    const buf = Buffer.allocUnsafe(st.size);
+    let offset = 0;
+    while (offset < st.size) {
+      const n = fs.readSync(srcFd, buf, offset, st.size - offset, offset);
+      if (n === 0) break;
+      offset += n;
+    }
+    const dstFd = fs.openSync(
+      dst,
+      fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_TRUNC | noFollow,
+      0o644
+    );
+    try {
+      fs.writeFileSync(dstFd, buf.subarray(0, offset));
+    } finally {
+      fs.closeSync(dstFd);
+    }
+  } finally {
+    fs.closeSync(srcFd);
+  }
+}
+
+function validateSafeTargetPath(dst: string, realWorkspace: string): string | null {
+  const base = path.basename(dst);
+  if (SENSITIVE_DOT_SEGMENT_RE.test(base)) {
+    return `Blocked for safety: cannot write to sensitive path "${base}".`;
+  }
+  const parentReal = fs.realpathSync(path.dirname(dst));
+  if (!isPathInside(realWorkspace, parentReal)) {
+    return 'Blocked for safety: destination resolves outside your workspace.';
+  }
+  if (fs.existsSync(dst)) {
+    const st = fs.lstatSync(dst);
+    if (st.isSymbolicLink()) {
+      return 'Blocked for safety: refusing to overwrite a symbolic link.';
+    }
+  }
+  return null;
+}
+
 function executeBuiltinCommand(
   plan: Extract<SafeCommandPlan, { kind: 'builtin' }>,
-  workingDir: string
+  workingDir: string,
+  realWorkspace: string
 ): { ok: boolean; stdout: string; stderr: string; exitCode: number } {
   try {
     switch (plan.command) {
@@ -526,7 +591,11 @@ function executeBuiltinCommand(
         if (fs.existsSync(dst) && fs.lstatSync(dst).isDirectory()) {
           dst = path.join(dst, path.basename(src));
         }
-        fs.copyFileSync(src, dst);
+        const err = validateSafeTargetPath(dst, realWorkspace);
+        if (err) {
+          return { ok: false, stdout: '', stderr: err, exitCode: 126 };
+        }
+        copyFileNoFollow(src, dst);
         return { ok: true, stdout: '', stderr: '', exitCode: 0 };
       }
 
@@ -536,8 +605,53 @@ function executeBuiltinCommand(
         if (fs.existsSync(dst) && fs.lstatSync(dst).isDirectory()) {
           dst = path.join(dst, path.basename(src));
         }
+        const err = validateSafeTargetPath(dst, realWorkspace);
+        if (err) {
+          return { ok: false, stdout: '', stderr: err, exitCode: 126 };
+        }
         fs.renameSync(src, dst);
         return { ok: true, stdout: '', stderr: '', exitCode: 0 };
+      }
+
+      case 'find': {
+        const rootTarget = plan.paths[0] || workingDir;
+        const { maxDepth = 5, type, name } = plan.findOpts ?? {};
+        const matches: string[] = [];
+        const walk = (dir: string, depth: number) => {
+          if (depth > maxDepth || matches.length >= 1000) return;
+          const entries = fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name));
+          for (const entry of entries) {
+            if (SENSITIVE_DOT_SEGMENT_RE.test(entry.name)) continue;
+            const full = path.join(dir, entry.name);
+            let st: fs.Stats;
+            try {
+              st = fs.lstatSync(full);
+            } catch {
+              continue;
+            }
+            if (st.isSymbolicLink()) continue;
+            const isDir = st.isDirectory();
+            const isFile = st.isFile();
+            const typeOk = !type || (type === 'd' ? isDir : isFile);
+            const nameOk = !name || entry.name === name;
+            if (typeOk && nameOk) {
+              const rel = path.relative(workingDir, full).replaceAll('\\', '/');
+              matches.push(rel.startsWith('.') ? rel : `./${rel}`);
+            }
+            if (isDir && depth < maxDepth) {
+              walk(full, depth + 1);
+            }
+          }
+        };
+        const rootStat = fs.lstatSync(rootTarget);
+        if (!rootStat.isSymbolicLink()) {
+          const relRoot = path.relative(workingDir, rootTarget).replaceAll('\\', '/') || '.';
+          const rootTypeOk = !type || (type === 'd' ? rootStat.isDirectory() : rootStat.isFile());
+          const rootNameOk = !name || path.basename(rootTarget) === name;
+          if (rootTypeOk && rootNameOk) matches.push(relRoot);
+          if (rootStat.isDirectory()) walk(rootTarget, 1);
+        }
+        return { ok: true, stdout: matches.length ? `${matches.join('\n')}\n` : '', stderr: '', exitCode: 0 };
       }
 
       default:
@@ -971,7 +1085,8 @@ function registerIpcHandlers() {
     }
 
     if (plan.kind === 'builtin') {
-      const res = executeBuiltinCommand(plan, workingDir);
+      const realWorkspace = fs.realpathSync(workspace);
+      const res = executeBuiltinCommand(plan, workingDir, realWorkspace);
       return {
         ok: res.ok,
         stdout: truncateOutput(res.stdout),
@@ -981,10 +1096,33 @@ function registerIpcHandlers() {
       };
     }
 
-    const execArgs =
-      plan.binary === 'git' && plan.args[0] !== '--version' && plan.args[0] !== '-v'
-        ? ['-c', `core.hooksPath=${process.platform === 'win32' ? 'NUL' : '/dev/null'}`, ...plan.args]
-        : plan.args;
+    const nullDev = process.platform === 'win32' ? 'NUL' : '/dev/null';
+    const isGitOp = plan.binary === 'git' && plan.args[0] !== '--version' && plan.args[0] !== '-v';
+    const gitSub = isGitOp ? plan.args[0] : '';
+    const gitExtraFlags = ['diff', 'log', 'show'].includes(gitSub) ? ['--no-ext-diff', '--no-textconv'] : [];
+    const execArgs = isGitOp
+      ? [
+          '-c', `core.hooksPath=${nullDev}`,
+          '-c', 'core.fsmonitor=false',
+          '-c', 'core.pager=cat',
+          '-c', 'diff.external=',
+          '-c', `core.attributesFile=${nullDev}`,
+          '-c', 'safe.bareRepository=explicit',
+          gitSub,
+          ...gitExtraFlags,
+          ...plan.args.slice(1),
+        ]
+      : plan.args;
+
+    const childEnv = isGitOp
+      ? {
+          ...buildSafeEnv(),
+          GIT_CONFIG_NOSYSTEM: '1',
+          GIT_CONFIG_GLOBAL: nullDev,
+          GIT_PAGER: 'cat',
+          GIT_EXTERNAL_DIFF: '',
+        }
+      : buildSafeEnv();
 
     try {
       const { stdout, stderr } = await execFileAsync(plan.binary, execArgs, {
@@ -992,7 +1130,7 @@ function registerIpcHandlers() {
         shell: false,
         timeout: COMMAND_TIMEOUT_MS,
         maxBuffer: MAX_OUTPUT_BYTES * 2,
-        env: buildSafeEnv(),
+        env: childEnv,
       });
       return {
         ok: true,
@@ -1096,6 +1234,20 @@ function registerIpcHandlers() {
       // Ignore write errors so renderer never crashes
     }
   });
+
+  ipcMain.handle('marain:registerPreview', async (event, html: unknown) => {
+    assertTrustedSender(event);
+    if (typeof html !== 'string' || Buffer.byteLength(html, 'utf8') > MAX_PREVIEW_HTML_BYTES) {
+      throw new Error('Invalid or oversized preview HTML payload.');
+    }
+    const id = crypto.randomBytes(12).toString('hex');
+    previewStore.set(id, html);
+    while (previewStore.size > MAX_PREVIEW_ENTRIES) {
+      const oldest = previewStore.keys().next().value;
+      if (oldest) previewStore.delete(oldest);
+    }
+    return `marain-preview://sandbox/${id}`;
+  });
 }
 
 function resolveAppIconPath(): string | undefined {
@@ -1111,6 +1263,31 @@ function resolveAppIconPath(): string | undefined {
   return undefined;
 }
 
+function registerPreviewProtocol() {
+  const previewCsp =
+    "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'self';";
+  protocol.handle('marain-preview', (request) => {
+    try {
+      const parsed = new URL(request.url);
+      const id = parsed.pathname.replace(/^\/+/, '');
+      const html = previewStore.get(id);
+      if (!html) {
+        return new Response('Preview expired', { status: 404, headers: { 'Content-Type': 'text/plain' } });
+      }
+      return new Response(html, {
+        status: 200,
+        headers: {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy': previewCsp,
+          'X-Content-Type-Options': 'nosniff',
+        },
+      });
+    } catch {
+      return new Response('Invalid preview URL', { status: 400, headers: { 'Content-Type': 'text/plain' } });
+    }
+  });
+}
+
 function configureSessionSecurity() {
   const defaultSession = session.defaultSession;
 
@@ -1121,10 +1298,14 @@ function configureSessionSecurity() {
 
   const cspHeader =
     !app.isPackaged && ACTIVE_DEV_ORIGIN
-      ? `default-src 'self'; script-src 'self' 'unsafe-inline' ${ACTIVE_DEV_ORIGIN}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' blob:; connect-src 'self' ${ACTIVE_DEV_ORIGIN} ${ACTIVE_DEV_ORIGIN.replace(/^http:/, 'ws:')}; object-src 'none'; base-uri 'none'; form-action 'none';`
-      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' blob:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';";
+      ? `default-src 'self'; script-src 'self' 'unsafe-inline' ${ACTIVE_DEV_ORIGIN}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' blob: marain-preview:; connect-src 'self' ${ACTIVE_DEV_ORIGIN} ${ACTIVE_DEV_ORIGIN.replace(/^http:/, 'ws:')}; object-src 'none'; base-uri 'none'; form-action 'none';`
+      : "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; frame-src 'self' blob: marain-preview:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none';";
 
   defaultSession.webRequest.onHeadersReceived((details, callback) => {
+    if (details.url.startsWith('marain-preview://')) {
+      callback({ responseHeaders: details.responseHeaders });
+      return;
+    }
     const responseHeaders = { ...(details.responseHeaders || {}) };
     for (const key of Object.keys(responseHeaders)) {
       if (key.toLowerCase() === 'content-security-policy') {
@@ -1207,6 +1388,7 @@ if (!gotSingleInstanceLock) {
 
   app.whenReady().then(() => {
     ensureWorkspaceDir();
+    registerPreviewProtocol();
     configureSessionSecurity();
     registerIpcHandlers();
     createMainWindow();

@@ -5,10 +5,10 @@ export const MODULE_1: CurriculumModule = {
   id: 'mod-1-what-is-ai',
   number: 1,
   title: 'What Even Is AI?',
-  subtitle: 'A crisp 5-minute foundation: how modern AI works, which model to pick, and what chat apps hide under the hood.',
+  subtitle: 'A crisp foundation: how modern AI works, which model to pick, and what chat apps hide under the hood.',
   icon: 'brain',
   accentHex: '#10B981',
-  estimatedMinutes: 5,
+  estimatedMinutes: 8,
   recommendedLabId: null,
   chapters: [
     {
@@ -17,7 +17,7 @@ export const MODULE_1: CurriculumModule = {
       moduleId: 'mod-1-what-is-ai',
       number: 1,
       title: 'Rules vs. Patterns: Why AI Feels Different',
-      readMinutes: 1,
+      readMinutes: 2,
       xpReward: 25,
       summary:
         'Regular software obeys exact rules written by programmers. Modern AI learns fuzzy patterns from millions of examples—making it great at messy language and unreliable at exact math.',
@@ -114,7 +114,7 @@ export const MODULE_1: CurriculumModule = {
       moduleId: 'mod-1-what-is-ai',
       number: 2,
       title: 'How LLMs Write: One Token at a Time',
-      readMinutes: 1,
+      readMinutes: 2,
       xpReward: 25,
       summary:
         'A Large Language Model does not retrieve stored answers from a vault. It builds every reply fresh by predicting the next chunk of text—which explains both its creativity and its confident mistakes.',
@@ -307,7 +307,7 @@ export const MODULE_1: CurriculumModule = {
       moduleId: 'mod-1-what-is-ai',
       number: 4,
       title: 'Raw Models vs. AI Apps: What the Wrapper Adds',
-      readMinutes: 1,
+      readMinutes: 2,
       xpReward: 25,
       summary:
         'A raw AI model only takes input and outputs text—with zero memory between turns. Everything else you see in ChatGPT, Claude, or Gemini comes from the app wrapped around it.',

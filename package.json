@@ -4,6 +4,9 @@
   "private": true,
   "license": "MIT",
   "description": "Marain — The Language of AI (Shared Curriculum + Offline Android App + Desktop Companion Studio + Public Website)",
+  "engines": {
+    "node": ">=22.18.0"
+  },
   "scripts": {
     "build:curriculum": "npm --prefix packages/curriculum run build",
     "typecheck:curriculum": "npm --prefix packages/curriculum run typecheck",
@@ -14,8 +17,10 @@
     "build:desktop": "npm --prefix apps/desktop run build",
     "package:linux": "npm --prefix apps/desktop run package:linux",
     "typecheck:desktop": "npm --prefix apps/desktop run typecheck",
+    "test:desktop": "npm --prefix apps/desktop run test:security",
     "build:web": "npm --prefix apps/marain-web run build",
     "test:web": "npm --prefix apps/marain-web test",
-    "dev:web": "npm --prefix apps/marain-web run dev"
+    "dev:web": "npm --prefix apps/marain-web run dev",
+    "test": "npm run test:curriculum && npm run test:web && npm run test:desktop"
   }
 }
