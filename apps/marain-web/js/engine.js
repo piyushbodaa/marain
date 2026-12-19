@@ -16,7 +16,7 @@ export function today(now = new Date()) {
 
 export function blank() {
   return {
-    read: [], saved: [], phrases: [], scores: {}, activity: {},
+    read: [], labs: [], site: {}, saved: [], phrases: [], scores: {}, activity: {},
     xp: 0, correct: 0, answered: 0, combo: 0, bestDay: 0,
     streak: 0, longest: 0, lastDay: null, lastLesson: null,
     theme: 'light', size: 'medium',
@@ -47,6 +47,14 @@ export function mark(state, kind, id, day = today()) {
   const xp = kind === 'read' ? 10 : 5
   earn(state, xp, day)
   return xp
+}
+
+// Use the original lesson credit once, whether earned here or by passing practice.
+// Keep activity completion separate so legacy scores never imply a completed lab.
+export function completeLab(state, chapter, project, day = today()) {
+  if (!state.labs.includes(chapter.id)) state.labs.push(chapter.id)
+  if (project) Object.assign(state.site, project)
+  return mark(state, 'read', chapter.id, day)
 }
 
 export const questions = item => item.quiz ?? item.questions

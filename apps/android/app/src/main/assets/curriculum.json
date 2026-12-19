@@ -8,6 +8,10 @@
       "number": 1,
       "title": "What Even Is AI?",
       "subtitle": "A crisp foundation: how modern AI works, which model to pick, and what chat apps hide under the hood.",
+      "project": {
+        "title": "Test an AI assistant",
+        "goal": "Help Juniper Café spot complaints and answer customers. Find out what the model learns and what the app has to supply."
+      },
       "icon": "brain",
       "accentHex": "#10B981",
       "estimatedMinutes": 8,
@@ -15,6 +19,14 @@
       "chapters": [
         {
           "id": "ch-1-1",
+          "activity": {
+            "title": "Train a café review filter",
+            "minutes": 2,
+            "task": "Juniper Café treats every mention of “cold” as a complaint. Label four reviews, then see if your filter beats that rule on four new ones.",
+            "hint": "Read the whole review. Someone who ordered a cold brew might be delighted with a cold drink.",
+            "takeaway": "You trained a tiny model by giving it labeled examples. Each new prediction is called inference. Your filter borrows the label of the closest review. A language model stores patterns in numbers called weights. Both can misread a new sentence.",
+            "extension": "Flip one label and run the same test. Which predictions change? Imagine a customer writing “I just love waiting an hour.”"
+          },
           "visual": {
             "id": "ai",
             "source": "TensorFlow Playground",
@@ -155,6 +167,14 @@
         },
         {
           "id": "ch-1-2",
+          "activity": {
+            "title": "Build a reply one piece at a time",
+            "minutes": 2,
+            "task": "Finish two different replies to the same customer. Pick one piece of text at a time and watch how each choice changes the next options.",
+            "hint": "After the first reply, try a different opening or ending. A lower probability still leaves a possible path.",
+            "takeaway": "You tried two paths through a small set of choices. A large language model (LLM) computes new probabilities after each token, a small piece of text. Several paths can sound equally natural, even when a detail is invented.",
+            "extension": "Compare the two replies. Underline any promise the café would need to approve before you sent it."
+          },
           "visual": {
             "id": "llm",
             "source": "Qwen2.5 · Llama Chat",
@@ -295,6 +315,14 @@
         },
         {
           "id": "ch-1-3",
+          "activity": {
+            "title": "Choose a model on a budget",
+            "minutes": 2,
+            "task": "Give each café job a model that meets its requirements. Keep the three jobs together within five credits.",
+            "hint": "Use the strongest model only where the job needs it. The private journal must stay on the café laptop.",
+            "takeaway": "You matched models to the work. Speed, capability and where the data goes matter alongside price. A local model can run offline when the weights and software are already on the device.",
+            "extension": "Try the same public review in two assistants you have access to. Compare the drafts for tone, accuracy and speed."
+          },
           "visual": {
             "id": "model-tiers",
             "source": "Ollama · Qwen2.5",
@@ -423,6 +451,14 @@
         },
         {
           "id": "ch-1-4",
+          "activity": {
+            "title": "Build a chat that remembers",
+            "minutes": 2,
+            "task": "A customer asks “Will it still be open then?” Give the chat app just enough information to answer from the café schedule.",
+            "hint": "The model needs the earlier message to identify the day and time. It also needs evidence of opening hours.",
+            "takeaway": "The same model can answer a follow-up when its app includes the right history and a source. The app assembled that context for one request. The model’s weights stayed the same.",
+            "extension": "Open a fresh chat and ask a follow-up without the first message. What would you need to include for a stranger to understand it?"
+          },
           "visual": {
             "id": "chat-wrapper",
             "source": "Qwen2.5 · Llama Chat",
@@ -662,6 +698,10 @@
       "number": 2,
       "title": "Tokens, Context & Talking to AI",
       "subtitle": "Learn how AI slices your text, why it forgets long chats, and how to prompt cleanly.",
+      "project": {
+        "title": "Write prompts you can verify",
+        "goal": "Turn messy café notes into a short, accurate customer reply. Check every claim against the original notice."
+      },
       "icon": "layers",
       "accentHex": "#3B82F6",
       "estimatedMinutes": 12,
@@ -669,6 +709,14 @@
       "chapters": [
         {
           "id": "ch-2-1",
+          "activity": {
+            "title": "Fit a menu into eight tokens",
+            "minutes": 3,
+            "task": "Shorten the menu text to eight tokens or fewer. Keep both drinks, “cold brew” and “oat latte”, on the menu.",
+            "hint": "Try deleting the introduction and extra punctuation. Blue and green pieces each cost one token here, including spaces.",
+            "takeaway": "You reduced the cost without losing either drink. This teaching tokenizer uses a tiny vocabulary. Real models have different vocabularies, so their counts will vary.",
+            "extension": "Add an emoji or change a capital letter and compare the pieces. Then restore your shorter version."
+          },
           "visual": {
             "id": "token",
             "source": "Xenova · The Tokenizer Playground",
@@ -801,6 +849,14 @@
         },
         {
           "id": "ch-2-2",
+          "activity": {
+            "title": "Pack a context window",
+            "minutes": 3,
+            "task": "Answer “Can I collect a latte at 6 pm on Sunday?” Keep the relevant notes and leave 20 tokens for the reply in a 100-token window.",
+            "hint": "Budget for the customer question, Sunday opening hours and pickup rules. A long menu can crowd out the answer.",
+            "takeaway": "Your window now holds the question, two sources and room to respond. In a long chat the app may shorten or drop old messages to fit. A short handoff can preserve important constraints.",
+            "extension": "Pick a long conversation and write a three-line handoff with the goal, confirmed facts and one open question."
+          },
           "visual": {
             "id": "context-window",
             "source": "Qwen2.5 · Llama Chat",
@@ -933,6 +989,14 @@
         },
         {
           "id": "ch-2-3",
+          "activity": {
+            "title": "Rewrite a vague prompt",
+            "minutes": 4,
+            "task": "Replace “Write something nice” with a prompt for a one-sentence reply to a customer. Include the Sunday closing time of 5 pm and ask for a warm tone.",
+            "hint": "Name the customer, use “Sunday” and “5 pm”, and specify “one sentence” and “warm”. The checker looks for these ingredients.",
+            "takeaway": "You gave the assistant an audience, a fact, a tone and a format. A clear prompt makes the draft easier to test. The local checklist checks wording only, so read the result for meaning.",
+            "extension": "Use your prompt in a chat tool with public or fictional details. Ask for a second draft with just the tone changed."
+          },
           "visual": {
             "id": "system-prompt",
             "source": "Qwen2.5 · Llama Chat",
@@ -1073,6 +1137,14 @@
         },
         {
           "id": "ch-2-4",
+          "activity": {
+            "title": "Fact-check a confident reply",
+            "minutes": 3,
+            "task": "Compare the draft with the café’s posted notice. Tap each claim that the notice contradicts or leaves unconfirmed to correct it.",
+            "hint": "Look for a wrong closing time and a promise the notice never makes. Leave supported claims alone.",
+            "takeaway": "You checked a plausible answer against a source. Correct the claims that conflict with evidence and leave unknowns open until someone confirms them.",
+            "extension": "Take a reply from another assistant and find the exact source line behind each number. Mark anything you cannot verify."
+          },
           "visual": {
             "id": "hallucination",
             "source": "Qwen2.5 · Check the Nobel record",
@@ -1304,6 +1376,10 @@
       "number": 3,
       "title": "AI Credits, Pricing & API Keys",
       "subtitle": "Demystify subscriptions vs. pay-as-you-go credits, API key hygiene, real billing safeguards, and free local AI.",
+      "project": {
+        "title": "Set up a safe AI budget",
+        "goal": "Plan a small review service. Separate bills, replace a leaked practice key and keep the service within budget."
+      },
       "icon": "key",
       "accentHex": "#F59E0B",
       "estimatedMinutes": 12,
@@ -1311,6 +1387,14 @@
       "chapters": [
         {
           "id": "ch-3-1",
+          "activity": {
+            "title": "Compare two AI bills",
+            "minutes": 3,
+            "task": "The café pays $20 for a staff chat plan. Find the most automated review batches it can also run for a combined monthly total of $30.",
+            "hint": "Each batch costs $2 on a separate API bill. Increase the batches until one more would put the total over $30.",
+            "takeaway": "You budgeted separately for staff chat and API usage. These sample prices illustrate two different bills. An alert can warn you about spend while requests keep running.",
+            "extension": "Change the batch count by one. Compare the fixed part of the bill with the amount that varies."
+          },
           "visual": {
             "id": "ai-credits",
             "source": "Hugging Face · Pricing and billing",
@@ -1440,6 +1524,14 @@
         },
         {
           "id": "ch-3-2",
+          "activity": {
+            "title": "Replace a leaked API key",
+            "minutes": 3,
+            "task": "The reviews service exposed its practice key. Replace it with a key limited to reviews, disable the leaked one and keep the menu service running.",
+            "hint": "Issue a reviews-only replacement and connect it to the service. Revoke the exposed key while leaving the independent menu key active.",
+            "takeaway": "The exposed credential no longer works. Separate keys let you recover one service without interrupting the other. In a real incident, revoke exposed credentials promptly and review usage.",
+            "extension": "Draw the connection between each project and its key. Which other services would stop if they shared a single credential?"
+          },
           "visual": {
             "id": "api",
             "source": "llama.cpp · Local API",
@@ -1580,6 +1672,14 @@
         },
         {
           "id": "ch-3-3",
+          "activity": {
+            "title": "Keep a secret out of the browser",
+            "minutes": 3,
+            "task": "Move the fictional API key out of the public site. Keep it out of version control and let the browser call the café server instead.",
+            "hint": "Choose server-only storage, exclude the local secret file from Git and send requests through the server. A browser bundle is public.",
+            "takeaway": "The browser now sends a request to the server, which uses its own private key. An ignore rule helps with untracked files. It cannot undo a leak or protect a key embedded in shipped code.",
+            "extension": "Sketch the browser, your server and the AI provider. Mark the one connection where the provider key belongs."
+          },
           "visual": {
             "id": "env-file",
             "source": "Node.js · Environment variables",
@@ -1722,6 +1822,14 @@
         },
         {
           "id": "ch-3-4",
+          "activity": {
+            "title": "Tune the cost of 1,000 replies",
+            "minutes": 4,
+            "task": "Serve 1,000 reviews for at most $2 in this pricing exercise. Keep at least 200 input tokens for evidence and 50 output tokens for each reply.",
+            "hint": "Multiply tokens per reply by 1,000 requests before applying the rate per million. Shorten expensive output first.",
+            "takeaway": "You kept evidence in the prompt while limiting reply length. A shorter output can save more than the same reduction in input. Local models trade per-request fees for hardware and operating costs.",
+            "extension": "Double the output allowance. How much would the café spend if it also sent twice as many requests?"
+          },
           "visual": {
             "id": "token-pricing",
             "source": "Claude Platform · Pricing",
@@ -1951,6 +2059,10 @@
       "number": 4,
       "title": "AI Harnesses, Tools & Agents",
       "subtitle": "Understand the leap from text-only chatbots to AI agents that read files, use tools, and ship real work safely.",
+      "project": {
+        "title": "Give an agent the right tools",
+        "goal": "Equip an assistant to repair the café menu, inspect its work and keep publishing under human control."
+      },
       "icon": "cpu",
       "accentHex": "#8B5CF6",
       "estimatedMinutes": 12,
@@ -1958,6 +2070,14 @@
       "chapters": [
         {
           "id": "ch-4-1",
+          "activity": {
+            "title": "Connect a model to its tools",
+            "minutes": 3,
+            "task": "Make a menu assistant that can inspect the menu and preview a change. The owner wants to publish it personally. Connect only the tools needed.",
+            "hint": "Start with the menu reader. Add a draft preview so the owner can see the edit before it goes live.",
+            "takeaway": "The model proposed an edit. The surrounding software, also called a harness, supplied the file and showed the preview. The tools you connect determine which actions are possible.",
+            "extension": "Disconnect the reader and inspect the trace. Which part of the assistant’s answer can it still support?"
+          },
           "visual": {
             "id": "ai-harness",
             "source": "Claude Code 2.1.346",
@@ -2091,6 +2211,14 @@
         },
         {
           "id": "ch-4-2",
+          "activity": {
+            "title": "Limit an agent’s permissions",
+            "minutes": 3,
+            "task": "Set permissions for a menu price update. The agent needs to read the price sheet and edit the draft. Everything else stays private.",
+            "hint": "Use read access for the price sheet, edit access for the draft and no access for the other resources.",
+            "takeaway": "The connector exposes specific resources. A protocol like MCP can standardize the connection. You still choose which operations to permit, including which files can be read.",
+            "extension": "List three resources used by a typical work task. Give each the smallest permission that lets the task succeed."
+          },
           "visual": {
             "id": "tool-calling",
             "source": "Qwen2.5 · Llama Chat",
@@ -2232,6 +2360,14 @@
         },
         {
           "id": "ch-4-3",
+          "activity": {
+            "title": "Walk an agent through a repair",
+            "minutes": 3,
+            "task": "Fix a broken menu link in a simulated project. Inspect the file, patch the draft, run a check and leave the result for the owner.",
+            "hint": "Use the result of each step to choose the next. Inspect before editing and test the draft before asking for review.",
+            "takeaway": "You used each observation to guide the next action and stopped for review. When an agent repeats a failed command, pause and supply new evidence.",
+            "extension": "Write down the evidence you would want to see before approving a real change to a public page."
+          },
           "visual": {
             "id": "agent-loop",
             "source": "Qwen2.5 · Llama Chat",
@@ -2373,6 +2509,14 @@
         },
         {
           "id": "ch-4-4",
+          "activity": {
+            "title": "Write the agent’s rulebook",
+            "minutes": 3,
+            "task": "Organize the café’s instructions. Keep everyday guidance short, move occasional procedures into a skill and enforce hard limits in permissions.",
+            "hint": "Think about when each line applies. A restriction that must hold even if the model ignores the text belongs in tool settings.",
+            "takeaway": "The project file now holds everyday guidance. The skill supplies a procedure on demand. Tool permissions enforce access boundaries independently of the model.",
+            "extension": "Write one project rule that a teammate could test by looking at a finished change."
+          },
           "visual": {
             "id": "claude-md",
             "source": "bat · Project files",
@@ -2605,6 +2749,10 @@
       "number": 5,
       "title": "Using Claude Code & AI CLIs",
       "subtitle": "Conquer terminal anxiety and learn how to partner safely with AI coding CLIs inside a project folder.",
+      "project": {
+        "title": "Review an AI coding session",
+        "goal": "Work in a practice terminal. Find the café project, inspect a proposed change and hand off a reproducible bug."
+      },
       "icon": "terminal",
       "accentHex": "#EC4899",
       "estimatedMinutes": 12,
@@ -2612,6 +2760,14 @@
       "chapters": [
         {
           "id": "ch-5-1",
+          "activity": {
+            "title": "Find your way around a terminal",
+            "minutes": 3,
+            "task": "Use the practice terminal to find the café folder, move into it and list its files. Confirm your location with `pwd`. Nothing runs on your device.",
+            "hint": "Type `ls`, then `cd cafe`. Run `ls` and `pwd` inside the project. You can also tap the command buttons.",
+            "takeaway": "The same command can show different files after you change folders. Checking the path and listing the files first tells you what a coding assistant might see.",
+            "extension": "Use `cd ..` to move up one level. List the files again, then find your way back."
+          },
           "visual": {
             "id": "terminal",
             "source": "Bash · ttyd",
@@ -2752,6 +2908,14 @@
         },
         {
           "id": "ch-5-2",
+          "activity": {
+            "title": "Start a scoped CLI session",
+            "minutes": 3,
+            "task": "Start a simulated coding assistant in the café project. Inspect the folder first, restrict the session to that project and ask for an explanation before edits.",
+            "hint": "Choose the known café folder, check its contents and start in read-only mode. Avoid folders with unrelated or unfamiliar files.",
+            "takeaway": "You checked the project and requested a read-only tour. The working folder tells a CLI where to start. Tool permissions determine what it may actually access.",
+            "extension": "Write a first request for a project of your own that asks where one feature lives and rules out changes."
+          },
           "visual": {
             "id": "claude-code",
             "source": "Claude Code 2.1.346",
@@ -2891,6 +3055,14 @@
         },
         {
           "id": "ch-5-3",
+          "activity": {
+            "title": "Review a change line by line",
+            "minutes": 3,
+            "task": "The café now closes at 5 pm on Sundays. Accept just the changes that fix both listings. Leave prices and weekday hours alone.",
+            "hint": "Compare the red minus line with the green plus line in each proposed edit. Check both the page and the footer.",
+            "takeaway": "You reviewed a diff and kept the change small. Before committing real work, inspect the changed files, test the page and stage only what belongs to this fix.",
+            "extension": "Reverse one accepted line in the preview. Where would a customer now see conflicting information?"
+          },
           "visual": {
             "id": "diff",
             "source": "Git",
@@ -3033,6 +3205,14 @@
         },
         {
           "id": "ch-5-4",
+          "activity": {
+            "title": "Hand off a bug without the noise",
+            "minutes": 3,
+            "task": "Prepare a short handoff for the next AI session. Preserve the steps, the exact error and a request for a plan. Remove private details and unrelated history.",
+            "hint": "Keep three pieces. What did you click? What did the console say? What should the next assistant do before editing?",
+            "takeaway": "Your handoff preserves the evidence needed to reproduce the bug. Inspect summaries after compacting long sessions and keep command approvals in place.",
+            "extension": "Use the same structure for a bug you have seen. Replace personal details with made-up values before sharing."
+          },
           "visual": {
             "id": "compact-command",
             "source": "Claude Code 2.1.346",
@@ -3265,6 +3445,10 @@
       "number": 6,
       "title": "Build a Website with AI",
       "subtitle": "Go from blank idea to a polished, mobile-friendly website live on the internet—no prior coding required.",
+      "project": {
+        "title": "Build a café website",
+        "goal": "Turn a short brief into a working café page. Test the menu at two widths and take the finished HTML file with you."
+      },
       "icon": "globe",
       "accentHex": "#06B6D4",
       "estimatedMinutes": 12,
@@ -3272,6 +3456,14 @@
       "chapters": [
         {
           "id": "ch-6-1",
+          "activity": {
+            "title": "Make a café page work",
+            "minutes": 4,
+            "task": "Give the page a café name, choose a color and connect the menu button. Test it in the preview so a visitor can see both drinks.",
+            "hint": "HTML supplies the heading, CSS sets the color and JavaScript makes the button work. Tap “View menu” after wiring it up.",
+            "takeaway": "You changed content, style and behavior separately. That gives you a way to describe the smallest useful edit when asking an assistant for help.",
+            "extension": "Try another color and reopen the menu. Check that a style change leaves the words and interaction intact."
+          },
           "visual": {
             "id": "html",
             "source": "bat · Project files",
@@ -3410,6 +3602,14 @@
         },
         {
           "id": "ch-6-2",
+          "activity": {
+            "title": "Turn an idea into a site brief",
+            "minutes": 4,
+            "task": "Write a short headline for the café, pick an audience and specify what visitors should do on a phone. Build a brief you can reuse with an AI assistant.",
+            "hint": "Use real copy, such as “Small batches, slow mornings”. Specify a menu action and a phone layout that keeps it easy to reach.",
+            "takeaway": "Your brief pairs real words with a testable goal and a mobile layout. Those constraints give you something concrete to check in the next preview.",
+            "extension": "Download the brief and try it in a coding assistant. Compare the result with your preview and list one change you would request."
+          },
           "visual": {
             "id": "mini-spec",
             "source": "bat · Project files",
@@ -3541,6 +3741,14 @@
         },
         {
           "id": "ch-6-3",
+          "activity": {
+            "title": "Fix the phone layout",
+            "minutes": 3,
+            "task": "Inspect the café page at both widths. Stack the menu on phones and keep two columns on larger screens. Test both layouts after your change.",
+            "hint": "Select the responsive layout, then switch between phone and desktop. Look for a single column only on the phone.",
+            "takeaway": "One layout rule fixed the narrow view while preserving the wide view. Testing both sizes caught changes that a single screenshot could hide.",
+            "extension": "Try a longer café name in the first builder. Does the layout still work when a heading wraps?"
+          },
           "visual": {
             "id": "mobile-preview",
             "source": "Chrome for Developers · Device Mode",
@@ -3679,6 +3887,14 @@
         },
         {
           "id": "ch-6-4",
+          "activity": {
+            "title": "Package your working website",
+            "minutes": 4,
+            "task": "Select only the files the public site needs, then open its menu to test the build. You can download a working page without publishing anything.",
+            "hint": "Keep the lowercase entry page, stylesheet and menu script. Exclude private notes and the local environment file.",
+            "takeaway": "Your download bundles the page, style and behavior into a single index.html. Opening it locally lets you test it before choosing a host. Publishing would copy the public files to a server.",
+            "extension": "Open the downloaded page in a fresh browser window. Try the menu, resize the window and check the hours before sharing."
+          },
           "visual": {
             "id": "deployment",
             "source": "curl · marain.fun",
@@ -3910,6 +4126,10 @@
       "number": 7,
       "title": "Build an App with AI",
       "subtitle": "Step up from static pages to real interactive apps with state, storage, fearless debugging, and safe shipping.",
+      "project": {
+        "title": "Build and test an order counter",
+        "goal": "Make a small café app that survives a reload, handles an empty queue and restores a backup. Download a working copy."
+      },
       "icon": "smartphone",
       "accentHex": "#F97316",
       "estimatedMinutes": 12,
@@ -3917,6 +4137,14 @@
       "chapters": [
         {
           "id": "ch-7-1",
+          "activity": {
+            "title": "Make an order survive a reload",
+            "minutes": 3,
+            "task": "Add an order and simulate a reload. Then enable storage, add another order and reload again. Compare what the counter remembers.",
+            "hint": "First reload with an order in memory only. Then save an order with storage on. Use the reload button inside the demo each time.",
+            "takeaway": "Temporary state disappears when the page closes. The stored count lets the app recover. This demo simulates storage, while the final download uses browser storage when available.",
+            "extension": "List two things your own app should remember after a restart and one thing that should reset."
+          },
           "visual": {
             "id": "state",
             "source": "TodoMVC · JavaScript",
@@ -4054,6 +4282,14 @@
         },
         {
           "id": "ch-7-2",
+          "activity": {
+            "title": "Build the smallest useful counter",
+            "minutes": 3,
+            "task": "Choose only the features a barista needs to add and serve orders. Try both actions in the preview and finish with an empty queue.",
+            "hint": "Start with an order count and the two actions that change it. Leave optional features for another release.",
+            "takeaway": "The barista can complete one useful workflow. A small first version gives you a working checkpoint before you add storage or extras.",
+            "extension": "Describe the next feature in one sentence. How would you prove the original workflow still works?"
+          },
           "visual": {
             "id": "mvp",
             "source": "Bill splitter · Chromium",
@@ -4181,6 +4417,14 @@
         },
         {
           "id": "ch-7-3",
+          "activity": {
+            "title": "Reproduce and fix a negative count",
+            "minutes": 3,
+            "task": "Serve from an empty queue to reproduce a bug. Apply a fix and test both an empty queue and a real order. The count must never drop below zero.",
+            "hint": "After seeing the bug, add a guard that stops at zero. Try serving at zero, then add and serve one real order.",
+            "takeaway": "Your first test exposed the failure. The second tested the boundary, and the third confirmed normal orders still worked. A fix that disables every button would fail that last test.",
+            "extension": "Write a bug report with your exact clicks, the count you expected and the number you actually saw."
+          },
           "visual": {
             "id": "console-error",
             "source": "Node.js",
@@ -4314,6 +4558,14 @@
         },
         {
           "id": "ch-7-4",
+          "activity": {
+            "title": "Back up and restore your app",
+            "minutes": 4,
+            "task": "Add at least two orders. Save a backup, try an empty queue and restore the exact count. You can then download your working counter.",
+            "hint": "Use the backup button before clearing the practice queue. Check that the restored number matches the saved one.",
+            "takeaway": "You tested recovery from a clean start. Your standalone counter starts empty and includes add, serve, local saving and backup controls. It works without an AI account.",
+            "extension": "Open the downloaded counter, add an order and reload. Test the backup and restore controls before relying on the app."
+          },
           "visual": {
             "id": "backup",
             "source": "Bash · ttyd",

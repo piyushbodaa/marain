@@ -1,4 +1,5 @@
 import { icon } from './icons.js'
+import { workshop } from './labs/index.js'
 import { visual } from './visual.js'
 import { blocks, bookmark, daily, esc, inline, meter, pad } from './ui.js'
 import { completed, dailyXp, goal, mastered, maxLessonXp, nextStep, passed, rank, required, unitCount } from './engine.js'
@@ -26,15 +27,15 @@ function hero(state, units) {
     action = 'See progress'
   } else if (!lesson) {
     title = unit.masteryCheck.title
-    desc = `Answer ${required(unit.masteryCheck)} of ${unit.masteryCheck.questions.length} questions correctly to master “${esc(unit.title)}”.`
+    desc = `Answer ${required(unit.masteryCheck)} of ${unit.masteryCheck.questions.length} questions correctly to master “${esc(unit.project.title)}”.`
     action = 'Take mastery check'
   } else if (lesson.id === units[0].chapters[0].id && !state.lastLesson && !state.read.length && !Object.keys(state.scores).length) {
-    title = 'Learn the language of <span class="ink">AI</span>'
-    desc = 'Go from the basics of AI to building your first app, one short lesson at a time.'
-    action = 'Start learning'
+    title = 'Learn <span class="ink">AI</span> by doing'
+    desc = 'Train a review filter, test an AI assistant and build a working café website and app. All in your browser.'
+    action = 'Try the first activity'
   } else {
-    title = inline(unit.title)
-    desc = `Lesson ${lesson.number} · ${inline(lesson.title)}`
+    title = inline(unit.project.title)
+    desc = `Lesson ${lesson.number} · ${inline(lesson.activity.title)}`
     action = lesson.id in state.scores ? 'Retry practice' : state.read.includes(lesson.id) ? 'Start practice' : 'Continue learning'
   }
   return `<section class="hero">
@@ -52,17 +53,17 @@ function hero(state, units) {
 
 function lessonRow(state, unit, c, active, saved = false) {
   const pass = passed(state, c)
-  const read = state.read.includes(c.id)
+  const done = state.labs.includes(c.id)
   const tried = c.id in state.scores
-  const status = pass ? `Passed · ${state.scores[c.id]}/${c.quiz.length}` : tried ? 'Retry practice' : read ? 'Read · Practice ready' : ''
+  const status = pass ? `Passed · ${state.scores[c.id]}/${c.quiz.length}` : tried ? 'Retry practice' : done ? 'Activity complete' : state.read.includes(c.id) ? 'Practice ready' : ''
   return `<div class="lesson-row ${active ? 'current' : ''} ${pass ? 'passed' : ''}">
     <a href="${lessonUrl(unit.number, c.number)}" ${active ? 'aria-current="step"' : ''}>
       <span class="node">${pass ? icon('check', 18) : active ? icon('play', 16) : saved ? icon('book', 17) : pad(c.number)}</span>
       <span class="lesson-info">
-        <strong>${inline(c.title)}</strong>
+        <strong>${inline(c.activity.title)}</strong>
         <span class="meta">
           ${saved ? `Unit ${unit.number}<i class="dot" aria-hidden="true"></i>` : ''}
-          ${icon('clock', 14)} ${c.readMinutes} min<i class="dot" aria-hidden="true"></i>Up to ${maxLessonXp(c)} XP
+          ${icon('clock', 14)} ${c.activity.minutes} min activity<i class="dot" aria-hidden="true"></i>Up to ${maxLessonXp(c)} XP
           ${status ? `<i class="dot" aria-hidden="true"></i><b>${status}</b>` : ''}
         </span>
       </span>
@@ -81,11 +82,12 @@ function unitPanel(state, unit, next, open) {
       <span class="unit-icon u${unit.number}">${icon(unit.number === 1 ? 'spark' : unit.icon, 26)}</span>
       <span class="unit-name">
         <small class="eyebrow">Unit ${pad(unit.number)}</small>
-        <strong>${inline(unit.title)}</strong>
+        <strong>${inline(unit.project.title)}</strong>
       </span>
       <span class="unit-count">${pass ? `${icon('trophy', 16)} Mastered` : `${count} / ${unit.chapters.length} <span>lessons</span>`}</span>
       ${icon('down')}
     </summary>
+    <p class="unit-goal">${inline(unit.project.goal)}</p>
     <div class="steps">
       ${unit.chapters.map(c => lessonRow(state, unit, c, next.lesson === c)).join('')}
       <div class="lesson-row mastery ${pass ? 'passed' : ''} ${ready && active ? 'current' : ''}">
@@ -136,10 +138,10 @@ export function learn(state, course, expanded) {
 export function savedPage(state, units) {
   const saved = units.flatMap(u => u.chapters.filter(c => state.saved.includes(c.id)).map(c => lessonRow(state, u, c, false, true)))
   return `<section class="narrow">
-    <div class="page-title"><h1>Saved lessons</h1><p>${saved.length ? `${saved.length} saved in this browser` : 'Keep lessons here to read again later.'}</p></div>
+    <div class="page-title"><h1>Saved lessons</h1><p>${saved.length ? `${saved.length} saved in this browser` : 'Bookmark activities to try again later.'}</p></div>
     ${saved.length ? `<div class="panel saved-list">${saved.join('')}</div>` :
       `<div class="panel empty"><span class="badge">${icon('saved', 30)}</span>
-        <h2>Your reading list is empty</h2>
+        <h2>No saved lessons yet</h2>
         <p>Tap the bookmark beside any lesson to save it here.</p>
         <a class="primary" href="/">Explore lessons ${icon('arrow')}</a></div>`}
   </section>`
@@ -161,7 +163,6 @@ export function notFoundPage(kind = 'page') {
 export function reader(state, course, unit, chapter, origin) {
   const chapters = course.modules.flatMap(u => u.chapters)
   const index = chapters.indexOf(chapter)
-  const read = state.read.includes(chapter.id)
   const best = state.scores[chapter.id]
   const terms = course.glossary.filter(t => chapter.glossaryTermIds.includes(t.id))
   const next = chapters[index + 1]
@@ -176,34 +177,38 @@ export function reader(state, course, unit, chapter, origin) {
         ${bookmark(state, chapter)}</div>
       <progress max="1" value="0" aria-label="Reading progress"></progress>
     </div>
-    <div class="eyebrow">Unit ${pad(unit.number)} · Lesson ${chapter.number} · ${chapter.readMinutes} min read</div>
-    <h1>${inline(chapter.title)}</h1>
-    <div class="prose">
-      <p class="intro">${inline(chapter.summary)}</p>
-      ${visual(chapter.visual)}
-      <aside class="callout analogy">
-        <div class="eyebrow">${icon('bulb', 18)} Everyday analogy</div>
-        <p class="callout-title">${inline(chapter.analogy.title)}</p>${blocks(chapter.analogy.body)}
-      </aside>
-      ${chapter.sections.map(section => {
-        const note = section.callout
-        return `<h2>${inline(section.heading)}</h2>${blocks(section.body)}
-          ${visual(section.visual)}
-          ${note ? `<aside class="callout ${note.type}">
-            <div class="eyebrow">${labels[note.type]}</div><p class="callout-title">${inline(note.title)}</p>${blocks(note.body)}</aside>` : ''}`
-      }).join('')}
-      <h2>Key takeaways</h2>
-      <ul>${chapter.keyTakeaways.map(t => `<li>${inline(t)}</li>`).join('')}</ul>
-      <h2>From the dictionary</h2>
+    <div class="eyebrow">Unit ${pad(unit.number)} · Lesson ${chapter.number} · ${chapter.activity.minutes} min activity</div>
+    <h1>${inline(chapter.activity.title)}</h1>
+    ${workshop(state, unit, chapter)}
+    <details class="guide">
+      <summary>${icon('book', 22)}<span><small class="eyebrow">Lesson notes · ${chapter.readMinutes} min read</small>${inline(chapter.title)}</span>${icon('down')}</summary>
+      <div class="prose">
+        <p class="intro">${inline(chapter.summary)}</p>
+        ${visual(chapter.visual)}
+        <aside class="callout analogy">
+          <div class="eyebrow">${icon('bulb', 18)} Everyday analogy</div>
+          <p class="callout-title">${inline(chapter.analogy.title)}</p>${blocks(chapter.analogy.body)}
+        </aside>
+        ${chapter.sections.map(section => {
+          const note = section.callout
+          return `<h2>${inline(section.heading)}</h2>${blocks(section.body)}
+            ${visual(section.visual)}
+            ${note ? `<aside class="callout ${note.type}">
+              <div class="eyebrow">${labels[note.type]}</div><p class="callout-title">${inline(note.title)}</p>${blocks(note.body)}</aside>` : ''}`
+        }).join('')}
+        <h2>Key takeaways</h2>
+        <ul>${chapter.keyTakeaways.map(t => `<li>${inline(t)}</li>`).join('')}</ul>
+      </div>
+    </details>
+    <div class="prose lesson-terms">
+      <div class="eyebrow">From the dictionary</div>
       <div class="tags">${terms.map(t => `<button data-term="${t.id}">${inline(t.term)} ${icon('book', 16)}</button>`).join('')}</div>
     </div>
     <div class="panel practice-cta">
       <h2>Check your understanding</h2>
       <p>Get ${required(chapter)} of ${chapter.quiz.length} right to pass.${best !== undefined ? ` Your best is ${best}/${chapter.quiz.length}.` : ''}</p>
       <div class="actions">
-        <a class="primary" href="/#practice/${unit.number}/${chapter.number}">${best === undefined ? 'Start practice' : 'Practice again'} ${icon('arrow')}</a>
-        ${read ? `<span class="status-badge">${icon('check')} Read</span>` :
-          `<button class="outline" data-action="read">Mark as read · +10 XP</button>`}
+        <a class="outline" href="/#practice/${unit.number}/${chapter.number}">${best === undefined ? 'Start practice' : 'Practice again'} ${icon('arrow')}</a>
       </div>
     </div>
     <div class="row siblings">

@@ -6,6 +6,10 @@ export const MODULE_3: CurriculumModule = {
   number: 3,
   title: 'AI Credits, Pricing & API Keys',
   subtitle: 'Demystify subscriptions vs. pay-as-you-go credits, API key hygiene, real billing safeguards, and free local AI.',
+  project: {
+    title: 'Set up a safe AI budget',
+    goal: 'Plan a small review service. Separate bills, replace a leaked practice key and keep the service within budget.'
+  },
   icon: 'key',
   accentHex: '#F59E0B',
   estimatedMinutes: 12,
@@ -13,6 +17,14 @@ export const MODULE_3: CurriculumModule = {
   chapters: [
     {
       id: 'ch-3-1',
+      activity: {
+        title: 'Compare two AI bills',
+        minutes: 3,
+        task: 'The café pays $20 for a staff chat plan. Find the most automated review batches it can also run for a combined monthly total of $30.',
+        hint: 'Each batch costs $2 on a separate API bill. Increase the batches until one more would put the total over $30.',
+        takeaway: 'You budgeted separately for staff chat and API usage. These sample prices illustrate two different bills. An alert can warn you about spend while requests keep running.',
+        extension: 'Change the batch count by one. Compare the fixed part of the bill with the amount that varies.'
+      },
       visual: visuals['ai-credits'],
       moduleId: 'mod-3-credits-keys',
       number: 1,
@@ -109,6 +121,14 @@ export const MODULE_3: CurriculumModule = {
     },
     {
       id: 'ch-3-2',
+      activity: {
+        title: 'Replace a leaked API key',
+        minutes: 3,
+        task: 'The reviews service exposed its practice key. Replace it with a key limited to reviews, disable the leaked one and keep the menu service running.',
+        hint: 'Issue a reviews-only replacement and connect it to the service. Revoke the exposed key while leaving the independent menu key active.',
+        takeaway: 'The exposed credential no longer works. Separate keys let you recover one service without interrupting the other. In a real incident, revoke exposed credentials promptly and review usage.',
+        extension: 'Draw the connection between each project and its key. Which other services would stop if they shared a single credential?'
+      },
       visual: visuals['api'],
       moduleId: 'mod-3-credits-keys',
       number: 2,
@@ -206,6 +226,14 @@ export const MODULE_3: CurriculumModule = {
     },
     {
       id: 'ch-3-3',
+      activity: {
+        title: 'Keep a secret out of the browser',
+        minutes: 3,
+        task: 'Move the fictional API key out of the public site. Keep it out of version control and let the browser call the café server instead.',
+        hint: 'Choose server-only storage, exclude the local secret file from Git and send requests through the server. A browser bundle is public.',
+        takeaway: 'The browser now sends a request to the server, which uses its own private key. An ignore rule helps with untracked files. It cannot undo a leak or protect a key embedded in shipped code.',
+        extension: 'Sketch the browser, your server and the AI provider. Mark the one connection where the provider key belongs.'
+      },
       visual: visuals['env-file'],
       moduleId: 'mod-3-credits-keys',
       number: 3,
@@ -303,6 +331,14 @@ export const MODULE_3: CurriculumModule = {
     },
     {
       id: 'ch-3-4',
+      activity: {
+        title: 'Tune the cost of 1,000 replies',
+        minutes: 4,
+        task: 'Serve 1,000 reviews for at most $2 in this pricing exercise. Keep at least 200 input tokens for evidence and 50 output tokens for each reply.',
+        hint: 'Multiply tokens per reply by 1,000 requests before applying the rate per million. Shorten expensive output first.',
+        takeaway: 'You kept evidence in the prompt while limiting reply length. A shorter output can save more than the same reduction in input. Local models trade per-request fees for hardware and operating costs.',
+        extension: 'Double the output allowance. How much would the café spend if it also sent twice as many requests?'
+      },
       visual: visuals['token-pricing'],
       moduleId: 'mod-3-credits-keys',
       number: 4,

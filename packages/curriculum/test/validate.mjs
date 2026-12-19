@@ -301,6 +301,7 @@ for (const expectedLabId of EXPECTED_LAB_IDS) {
 // 4. Modules, Chapters, and Mastery Checks validation
 assert.equal(data.modules.length, 7, `Expected exactly 7 modules, got ${data.modules.length}`);
 const seenChapterIds = new Set();
+const seenActivityTitles = new Set();
 const seenQuizIds = new Set();
 const seenQuestionStems = new Set();
 const seenMasteryIds = new Set();
@@ -333,6 +334,8 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
       `Bidirectional lab link mismatch: lab[${linkedLab.id}].moduleId is "${linkedLab.moduleId}", expected "${mod.id}"`
     );
   }
+  assertNonEmptyString(mod.project.title, `module[${mod.id}].project.title`, 6);
+  assertNonEmptyString(mod.project.goal, `module[${mod.id}].project.goal`, 40);
   assertNonEmptyString(mod.title, `module[${mod.id}].title`, 4);
   assertNonEmptyString(mod.subtitle, `module[${mod.id}].subtitle`, 15);
   assert.ok(
@@ -386,6 +389,17 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
       `chapter[${ch.id}].xpReward must be >= 10`
     );
     assertNonEmptyString(ch.summary, `chapter[${ch.id}].summary`, 40);
+
+    // A complete activity is authored alongside every chapter, including the phone intro.
+    const activity = ch.activity;
+    const label = `chapter[${ch.id}].activity`;
+    assertNonEmptyString(activity.title, `${label}.title`, 6);
+    assert.ok(!seenActivityTitles.has(activity.title), `Duplicate activity title: ${activity.title}`);
+    seenActivityTitles.add(activity.title);
+    assert.ok(Number.isInteger(activity.minutes) && activity.minutes > 0, label);
+    for (const field of ['task', 'hint', 'takeaway', 'extension']) {
+      assertNonEmptyString(activity[field], `${label}.${field}`, 30);
+    }
 
     // Analogy
     assert.ok(ch.analogy && typeof ch.analogy === 'object', `chapter[${ch.id}].analogy required`);
@@ -464,6 +478,7 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
     const chapterText = JSON.stringify({
       title: ch.title,
       summary: ch.summary,
+      activity: ch.activity,
       analogy: ch.analogy,
       sections: ch.sections,
       keyTakeaways: ch.keyTakeaways,
@@ -530,6 +545,7 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
   // Safety regression check on module metadata & mastery check text
   const moduleAndMasteryText = JSON.stringify({
     title: mod.title,
+    project: mod.project,
     subtitle: mod.subtitle,
     masteryCheck: mc
   });
@@ -593,7 +609,7 @@ for (const [label, stats] of [
 }
 
 console.log(
-  `PASS: Validated Marain curriculum (${data.modules.length} modules, ${totalChapters} chapters, ` +
+  `PASS: Validated Marain curriculum (${data.modules.length} modules, ${totalChapters} chapters, ${seenActivityTitles.size} activities, ` +
     `${totalSections} sections, ${totalCallouts} callouts, ${totalQuizQuestions} chapter quiz questions + ` +
     `${totalMasteryQuestions} mastery check questions, ${data.glossary.length} glossary terms, ${data.labs.length} desktop labs, ` +
     `0 legacy Zero2AI mentions, fresh dist match, balanced markdown).\n` +

@@ -6,6 +6,10 @@ export const MODULE_2: CurriculumModule = {
   number: 2,
   title: 'Tokens, Context & Talking to AI',
   subtitle: 'Learn how AI slices your text, why it forgets long chats, and how to prompt cleanly.',
+  project: {
+    title: 'Write prompts you can verify',
+    goal: 'Turn messy café notes into a short, accurate customer reply. Check every claim against the original notice.'
+  },
   icon: 'layers',
   accentHex: '#3B82F6',
   estimatedMinutes: 12,
@@ -13,6 +17,14 @@ export const MODULE_2: CurriculumModule = {
   chapters: [
     {
       id: 'ch-2-1',
+      activity: {
+        title: 'Fit a menu into eight tokens',
+        minutes: 3,
+        task: 'Shorten the menu text to eight tokens or fewer. Keep both drinks, “cold brew” and “oat latte”, on the menu.',
+        hint: 'Try deleting the introduction and extra punctuation. Blue and green pieces each cost one token here, including spaces.',
+        takeaway: 'You reduced the cost without losing either drink. This teaching tokenizer uses a tiny vocabulary. Real models have different vocabularies, so their counts will vary.',
+        extension: 'Add an emoji or change a capital letter and compare the pieces. Then restore your shorter version.'
+      },
       visual: visuals['token'],
       moduleId: 'mod-2-tokens-prompts',
       number: 1,
@@ -109,6 +121,14 @@ export const MODULE_2: CurriculumModule = {
     },
     {
       id: 'ch-2-2',
+      activity: {
+        title: 'Pack a context window',
+        minutes: 3,
+        task: 'Answer “Can I collect a latte at 6 pm on Sunday?” Keep the relevant notes and leave 20 tokens for the reply in a 100-token window.',
+        hint: 'Budget for the customer question, Sunday opening hours and pickup rules. A long menu can crowd out the answer.',
+        takeaway: 'Your window now holds the question, two sources and room to respond. In a long chat the app may shorten or drop old messages to fit. A short handoff can preserve important constraints.',
+        extension: 'Pick a long conversation and write a three-line handoff with the goal, confirmed facts and one open question.'
+      },
       visual: visuals['context-window'],
       moduleId: 'mod-2-tokens-prompts',
       number: 2,
@@ -205,6 +225,14 @@ export const MODULE_2: CurriculumModule = {
     },
     {
       id: 'ch-2-3',
+      activity: {
+        title: 'Rewrite a vague prompt',
+        minutes: 4,
+        task: 'Replace “Write something nice” with a prompt for a one-sentence reply to a customer. Include the Sunday closing time of 5 pm and ask for a warm tone.',
+        hint: 'Name the customer, use “Sunday” and “5 pm”, and specify “one sentence” and “warm”. The checker looks for these ingredients.',
+        takeaway: 'You gave the assistant an audience, a fact, a tone and a format. A clear prompt makes the draft easier to test. The local checklist checks wording only, so read the result for meaning.',
+        extension: 'Use your prompt in a chat tool with public or fictional details. Ask for a second draft with just the tone changed.'
+      },
       visual: visuals['system-prompt'],
       moduleId: 'mod-2-tokens-prompts',
       number: 3,
@@ -302,6 +330,14 @@ export const MODULE_2: CurriculumModule = {
     },
     {
       id: 'ch-2-4',
+      activity: {
+        title: 'Fact-check a confident reply',
+        minutes: 3,
+        task: 'Compare the draft with the café’s posted notice. Tap each claim that the notice contradicts or leaves unconfirmed to correct it.',
+        hint: 'Look for a wrong closing time and a promise the notice never makes. Leave supported claims alone.',
+        takeaway: 'You checked a plausible answer against a source. Correct the claims that conflict with evidence and leave unknowns open until someone confirms them.',
+        extension: 'Take a reply from another assistant and find the exact source line behind each number. Mark anything you cannot verify.'
+      },
       visual: visuals['hallucination'],
       moduleId: 'mod-2-tokens-prompts',
       number: 4,

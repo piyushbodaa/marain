@@ -1,3 +1,4 @@
+import { projects } from './labs/index.js'
 import { icon } from './icons.js'
 import { completed, mastered, milestones, percent, rank, streak, tiers, unitCount } from './engine.js'
 import { appearance, daily, inline, meter } from './ui.js'
@@ -12,9 +13,11 @@ export function progress(state, { modules: units, glossary }) {
     : 0
   const ratio = next ? (count - current.units + partial) / (next.units - current.units) : 1
   const currentStreak = streak(state)
+  const total = units.flatMap(u => u.chapters).length
+  const exports = Object.keys(projects).filter(id => state.labs.includes(id))
   const stats = [
     [`${count} / ${units.length}`, 'Units mastered'],
-    [`${units.reduce((n, u) => n + completed(state, u), 0)} / ${units.flatMap(u => u.chapters).length}`, 'Lessons passed'],
+    [`${units.reduce((n, u) => n + completed(state, u), 0)} / ${total}`, 'Lessons passed'],
     [state.answered ? `${percent(state.correct, state.answered)}%` : '—', `Accuracy · ${state.answered} ${state.answered === 1 ? 'question' : 'questions'}`],
     [`${currentStreak} ${currentStreak === 1 ? 'day' : 'days'}`, `Streak · Best ${state.longest}`],
     [state.xp.toLocaleString('en-US'), `Total XP · Best combo ${state.combo}`],
@@ -34,6 +37,9 @@ export function progress(state, { modules: units, glossary }) {
         <div class="metrics">${stats.map(([value, label]) => `<div><strong>${value}</strong>${label}</div>`).join('')}</div>
       </section>
       <section class="panel list">
+        <h2>Hands-on activities</h2>
+        <p>${state.labs.length} of ${total} completed</p>
+        ${meter(state.labs.length, total, 'Activities completed')}
         <h2>Unit mastery</h2>
         ${units.map(u => {
           const pass = mastered(state, u)
@@ -41,8 +47,8 @@ export function progress(state, { modules: units, glossary }) {
           const ready = n === u.chapters.length && !pass
           return `<a href="/#${ready ? 'mastery' : 'learn'}/${u.number}" class="link-row">
             <span class="unit-icon u${u.number}">${pass ? icon('check') : u.number}</span>
-            <span>${inline(u.title)}
-              <small>${pass ? `Mastered · ${state.scores[u.masteryCheck.id]}/${u.masteryCheck.questions.length}` : ready ? 'Take mastery check' : `${n} / ${u.chapters.length} lessons passed`}</small>
+            <span>${inline(u.project.title)}
+              <small>${u.chapters.filter(c => state.labs.includes(c.id)).length} / ${u.chapters.length} activities · ${pass ? `Mastered · ${state.scores[u.masteryCheck.id]}/${u.masteryCheck.questions.length}` : ready ? 'Take mastery check' : `${n} / ${u.chapters.length} lessons passed`}</small>
             </span>${icon('right', 18)}</a>`
         }).join('')}
       </section>
@@ -58,6 +64,12 @@ export function progress(state, { modules: units, glossary }) {
     </div>
     <aside class="stack">
       ${daily(state)}
+      ${exports.length ? `<section class="panel list projects">
+        <h2>Your projects</h2>
+        <p>Download a working copy with your latest café design.</p>
+        ${exports.map(id => `<button class="link-row" data-action="download-project" value="${id}">
+          ${icon('download')} Download ${projects[id]}</button>`).join('')}
+      </section>` : ''}
       <section class="panel list ladder">
         <h2>Fluency ladder</h2>
         <p>Pass unit mastery checks to level up. XP tracks your practice.</p>

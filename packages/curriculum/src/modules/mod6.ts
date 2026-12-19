@@ -6,6 +6,10 @@ export const MODULE_6: CurriculumModule = {
   number: 6,
   title: 'Build a Website with AI',
   subtitle: 'Go from blank idea to a polished, mobile-friendly website live on the internet—no prior coding required.',
+  project: {
+    title: 'Build a café website',
+    goal: 'Turn a short brief into a working café page. Test the menu at two widths and take the finished HTML file with you.'
+  },
   icon: 'globe',
   accentHex: '#06B6D4',
   estimatedMinutes: 12,
@@ -13,6 +17,14 @@ export const MODULE_6: CurriculumModule = {
   chapters: [
     {
       id: 'ch-6-1',
+      activity: {
+        title: 'Make a café page work',
+        minutes: 4,
+        task: 'Give the page a café name, choose a color and connect the menu button. Test it in the preview so a visitor can see both drinks.',
+        hint: 'HTML supplies the heading, CSS sets the color and JavaScript makes the button work. Tap “View menu” after wiring it up.',
+        takeaway: 'You changed content, style and behavior separately. That gives you a way to describe the smallest useful edit when asking an assistant for help.',
+        extension: 'Try another color and reopen the menu. Check that a style change leaves the words and interaction intact.'
+      },
       visual: visuals['html'],
       moduleId: 'mod-6-build-website',
       number: 1,
@@ -110,6 +122,14 @@ export const MODULE_6: CurriculumModule = {
     },
     {
       id: 'ch-6-2',
+      activity: {
+        title: 'Turn an idea into a site brief',
+        minutes: 4,
+        task: 'Write a short headline for the café, pick an audience and specify what visitors should do on a phone. Build a brief you can reuse with an AI assistant.',
+        hint: 'Use real copy, such as “Small batches, slow mornings”. Specify a menu action and a phone layout that keeps it easy to reach.',
+        takeaway: 'Your brief pairs real words with a testable goal and a mobile layout. Those constraints give you something concrete to check in the next preview.',
+        extension: 'Download the brief and try it in a coding assistant. Compare the result with your preview and list one change you would request.'
+      },
       visual: visuals['mini-spec'],
       moduleId: 'mod-6-build-website',
       number: 2,
@@ -206,6 +226,14 @@ export const MODULE_6: CurriculumModule = {
     },
     {
       id: 'ch-6-3',
+      activity: {
+        title: 'Fix the phone layout',
+        minutes: 3,
+        task: 'Inspect the café page at both widths. Stack the menu on phones and keep two columns on larger screens. Test both layouts after your change.',
+        hint: 'Select the responsive layout, then switch between phone and desktop. Look for a single column only on the phone.',
+        takeaway: 'One layout rule fixed the narrow view while preserving the wide view. Testing both sizes caught changes that a single screenshot could hide.',
+        extension: 'Try a longer café name in the first builder. Does the layout still work when a heading wraps?'
+      },
       visual: visuals['mobile-preview'],
       moduleId: 'mod-6-build-website',
       number: 3,
@@ -303,6 +331,14 @@ export const MODULE_6: CurriculumModule = {
     },
     {
       id: 'ch-6-4',
+      activity: {
+        title: 'Package your working website',
+        minutes: 4,
+        task: 'Select only the files the public site needs, then open its menu to test the build. You can download a working page without publishing anything.',
+        hint: 'Keep the lowercase entry page, stylesheet and menu script. Exclude private notes and the local environment file.',
+        takeaway: 'Your download bundles the page, style and behavior into a single index.html. Opening it locally lets you test it before choosing a host. Publishing would copy the public files to a server.',
+        extension: 'Open the downloaded page in a fresh browser window. Try the menu, resize the window and check the hours before sharing.'
+      },
       visual: visuals['deployment'],
       moduleId: 'mod-6-build-website',
       number: 4,

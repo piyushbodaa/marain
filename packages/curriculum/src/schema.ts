@@ -67,7 +67,17 @@ export interface MasteryCheck {
   questions: QuizQuestion[];
 }
 
+export interface Activity {
+  title: string;
+  minutes: number;
+  task: string;
+  hint: string;
+  takeaway: string;
+  extension: string;
+}
+
 export interface Chapter {
+  activity: Activity;
   visual: Visual;
   id: string;
   moduleId: string;
@@ -85,6 +95,7 @@ export interface Chapter {
 }
 
 export interface CurriculumModule {
+  project: { title: string; goal: string };
   id: string;
   number: number;
   title: string;

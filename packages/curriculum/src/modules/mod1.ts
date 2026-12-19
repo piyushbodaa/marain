@@ -6,6 +6,10 @@ export const MODULE_1: CurriculumModule = {
   number: 1,
   title: 'What Even Is AI?',
   subtitle: 'A crisp foundation: how modern AI works, which model to pick, and what chat apps hide under the hood.',
+  project: {
+    title: 'Test an AI assistant',
+    goal: 'Help Juniper Café spot complaints and answer customers. Find out what the model learns and what the app has to supply.'
+  },
   icon: 'brain',
   accentHex: '#10B981',
   estimatedMinutes: 8,
@@ -13,6 +17,14 @@ export const MODULE_1: CurriculumModule = {
   chapters: [
     {
       id: 'ch-1-1',
+      activity: {
+        title: 'Train a café review filter',
+        minutes: 2,
+        task: 'Juniper Café treats every mention of “cold” as a complaint. Label four reviews, then see if your filter beats that rule on four new ones.',
+        hint: 'Read the whole review. Someone who ordered a cold brew might be delighted with a cold drink.',
+        takeaway: 'You trained a tiny model by giving it labeled examples. Each new prediction is called inference. Your filter borrows the label of the closest review. A language model stores patterns in numbers called weights. Both can misread a new sentence.',
+        extension: 'Flip one label and run the same test. Which predictions change? Imagine a customer writing “I just love waiting an hour.”'
+      },
       visual: visuals['ai'],
       moduleId: 'mod-1-what-is-ai',
       number: 1,
@@ -110,6 +122,14 @@ export const MODULE_1: CurriculumModule = {
     },
     {
       id: 'ch-1-2',
+      activity: {
+        title: 'Build a reply one piece at a time',
+        minutes: 2,
+        task: 'Finish two different replies to the same customer. Pick one piece of text at a time and watch how each choice changes the next options.',
+        hint: 'After the first reply, try a different opening or ending. A lower probability still leaves a possible path.',
+        takeaway: 'You tried two paths through a small set of choices. A large language model (LLM) computes new probabilities after each token, a small piece of text. Several paths can sound equally natural, even when a detail is invented.',
+        extension: 'Compare the two replies. Underline any promise the café would need to approve before you sent it.'
+      },
       visual: visuals['llm'],
       moduleId: 'mod-1-what-is-ai',
       number: 2,
@@ -207,6 +227,14 @@ export const MODULE_1: CurriculumModule = {
     },
     {
       id: 'ch-1-3',
+      activity: {
+        title: 'Choose a model on a budget',
+        minutes: 2,
+        task: 'Give each café job a model that meets its requirements. Keep the three jobs together within five credits.',
+        hint: 'Use the strongest model only where the job needs it. The private journal must stay on the café laptop.',
+        takeaway: 'You matched models to the work. Speed, capability and where the data goes matter alongside price. A local model can run offline when the weights and software are already on the device.',
+        extension: 'Try the same public review in two assistants you have access to. Compare the drafts for tone, accuracy and speed.'
+      },
       visual: visuals['model-tiers'],
       moduleId: 'mod-1-what-is-ai',
       number: 3,
@@ -303,6 +331,14 @@ export const MODULE_1: CurriculumModule = {
     },
     {
       id: 'ch-1-4',
+      activity: {
+        title: 'Build a chat that remembers',
+        minutes: 2,
+        task: 'A customer asks “Will it still be open then?” Give the chat app just enough information to answer from the café schedule.',
+        hint: 'The model needs the earlier message to identify the day and time. It also needs evidence of opening hours.',
+        takeaway: 'The same model can answer a follow-up when its app includes the right history and a source. The app assembled that context for one request. The model’s weights stayed the same.',
+        extension: 'Open a fresh chat and ask a follow-up without the first message. What would you need to include for a stranger to understand it?'
+      },
       visual: visuals['chat-wrapper'],
       moduleId: 'mod-1-what-is-ai',
       number: 4,

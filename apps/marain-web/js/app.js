@@ -1,11 +1,13 @@
 import { commitRound, quizView, wordQuiz } from './word-quiz.js'
-import { blank, finish, mark, today } from './engine.js'
+import { blank, completeLab, finish, mark, today } from './engine.js'
 import { icon } from './icons.js'
 import { esc, header, inline, settings, story } from './ui.js'
 import { destination, learn, lessonUrl, notFoundPage, reader, savedPage } from './learn.js'
 import { newCheck, practice } from './practice.js'
 import { browse, deck, definition, dictionary, flashcard, termBody } from './dictionary.js'
 import { progress } from './progress.js'
+import { bindWorkshop, downloadProject } from './labs/index.js'
+import { siteDefaults } from './labs/website.js'
 import { setupVisuals } from './visual.js'
 
 const $ = selector => document.querySelector(selector)
@@ -33,7 +35,8 @@ function restore() {
     const data = JSON.parse(localStorage.getItem(storageKey))
     if (!data) return fresh
     const chapters = units.flatMap(u => u.chapters)
-    for (const field of ['read', 'saved', 'phrases']) {
+    fresh.site = siteDefaults(data.site ?? {})
+    for (const field of ['read', 'labs', 'saved', 'phrases']) {
       const allowed = field === 'phrases' ? terms : chapters
       fresh[field] = allowed.filter(item => data[field]?.includes(item.id)).map(t => t.id)
     }
@@ -117,7 +120,7 @@ function syncHeadMeta() {
   else if (page === 'saved') title = 'Saved lessons — Marain'
   else if (page === 'progress') title = 'Progress — Marain'
   else if (page === 'notfound') title = 'Page Not Found — Marain'
-  else if (page === 'lesson' && chapter) title = `${chapter.title} — Marain`
+  else if (page === 'lesson' && chapter) title = `${chapter.activity.title} — Marain`
   else if (page === 'practice' && unit && chapter) {
     title = attempt?.result
       ? `${attempt.result.pass ? 'Lesson passed' : 'Practice results'} · Unit ${unit.number}, Lesson ${chapter.number} — Marain`
@@ -166,7 +169,15 @@ function render() {
       break
     }
     case 'progress': main.innerHTML = progress(state, course); break
-    case 'lesson': main.innerHTML = reader(state, course, unit, chapter, origin); break
+    case 'lesson':
+      main.innerHTML = reader(state, course, unit, chapter, origin)
+      bindWorkshop($('.workshop'), unit, chapter, state.site, project => {
+        const xp = completeLab(state, chapter, project)
+        save()
+        updateHeader()
+        return xp
+      })
+      break
     case 'mastery':
     case 'practice': main.innerHTML = practice(state, units, unit, chapter, attempt); break
     case 'notfound': main.innerHTML = notFoundPage(notFoundKind); break
@@ -419,6 +430,7 @@ function onClick(event) {
       break
     case 'dismiss': dialog.close(); break
     case 'settings': modal(settings(state)); break
+    case 'download-project': downloadProject(state, button.value); break
     case 'story': slide = 0; modal(story(slide)); break
     case 'story-next': slide = Math.min(2, slide + 1); modal(story(slide)); break
     case 'story-back': slide = Math.max(0, slide - 1); modal(story(slide)); break
@@ -433,11 +445,6 @@ function onClick(event) {
       }
       break
     }
-    case 'read':
-      notify(`Lesson read · +${mark(state, 'read', chapter.id)} XP`)
-      save()
-      render()
-      break
     case 'check':
       if (attempt.checked || attempt.choice === null) return
       attempt.answers.push(attempt.choice)
@@ -499,6 +506,7 @@ async function init() {
       hydrateTermCard(e.target)
     }
   }, true)
+  if ('ResizeObserver' in window) new ResizeObserver(readingProgress).observe(main)
   dialog.addEventListener('click', e => {
     if (e.target !== dialog) return
     const rect = dialog.getBoundingClientRect()

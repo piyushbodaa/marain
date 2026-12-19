@@ -69,8 +69,8 @@ for (const unit of modules) {
     lessonUrls.push(path)
     const html = buildSubpage({
       canonicalPath: path,
-      title: `${chapter.title} — Marain`,
-      description: chapter.summary,
+      title: `${chapter.activity.title} — Marain`,
+      description: chapter.activity.task,
       mainHtml: reader(emptyState, course, unit, chapter),
     })
     writeFileSync(`dist${path}.html`, html)

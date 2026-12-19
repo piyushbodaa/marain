@@ -6,6 +6,10 @@ export const MODULE_5: CurriculumModule = {
   number: 5,
   title: 'Using Claude Code & AI CLIs',
   subtitle: 'Conquer terminal anxiety and learn how to partner safely with AI coding CLIs inside a project folder.',
+  project: {
+    title: 'Review an AI coding session',
+    goal: 'Work in a practice terminal. Find the café project, inspect a proposed change and hand off a reproducible bug.'
+  },
   icon: 'terminal',
   accentHex: '#EC4899',
   estimatedMinutes: 12,
@@ -13,6 +17,14 @@ export const MODULE_5: CurriculumModule = {
   chapters: [
     {
       id: 'ch-5-1',
+      activity: {
+        title: 'Find your way around a terminal',
+        minutes: 3,
+        task: 'Use the practice terminal to find the café folder, move into it and list its files. Confirm your location with `pwd`. Nothing runs on your device.',
+        hint: 'Type `ls`, then `cd cafe`. Run `ls` and `pwd` inside the project. You can also tap the command buttons.',
+        takeaway: 'The same command can show different files after you change folders. Checking the path and listing the files first tells you what a coding assistant might see.',
+        extension: 'Use `cd ..` to move up one level. List the files again, then find your way back.'
+      },
       visual: visuals['terminal'],
       moduleId: 'mod-5-claude-cli',
       number: 1,
@@ -110,6 +122,14 @@ export const MODULE_5: CurriculumModule = {
     },
     {
       id: 'ch-5-2',
+      activity: {
+        title: 'Start a scoped CLI session',
+        minutes: 3,
+        task: 'Start a simulated coding assistant in the café project. Inspect the folder first, restrict the session to that project and ask for an explanation before edits.',
+        hint: 'Choose the known café folder, check its contents and start in read-only mode. Avoid folders with unrelated or unfamiliar files.',
+        takeaway: 'You checked the project and requested a read-only tour. The working folder tells a CLI where to start. Tool permissions determine what it may actually access.',
+        extension: 'Write a first request for a project of your own that asks where one feature lives and rules out changes.'
+      },
       visual: visuals['claude-code'],
       moduleId: 'mod-5-claude-cli',
       number: 2,
@@ -207,6 +227,14 @@ export const MODULE_5: CurriculumModule = {
     },
     {
       id: 'ch-5-3',
+      activity: {
+        title: 'Review a change line by line',
+        minutes: 3,
+        task: 'The café now closes at 5 pm on Sundays. Accept just the changes that fix both listings. Leave prices and weekday hours alone.',
+        hint: 'Compare the red minus line with the green plus line in each proposed edit. Check both the page and the footer.',
+        takeaway: 'You reviewed a diff and kept the change small. Before committing real work, inspect the changed files, test the page and stage only what belongs to this fix.',
+        extension: 'Reverse one accepted line in the preview. Where would a customer now see conflicting information?'
+      },
       visual: visuals['diff'],
       moduleId: 'mod-5-claude-cli',
       number: 3,
@@ -304,6 +332,14 @@ export const MODULE_5: CurriculumModule = {
     },
     {
       id: 'ch-5-4',
+      activity: {
+        title: 'Hand off a bug without the noise',
+        minutes: 3,
+        task: 'Prepare a short handoff for the next AI session. Preserve the steps, the exact error and a request for a plan. Remove private details and unrelated history.',
+        hint: 'Keep three pieces. What did you click? What did the console say? What should the next assistant do before editing?',
+        takeaway: 'Your handoff preserves the evidence needed to reproduce the bug. Inspect summaries after compacting long sessions and keep command approvals in place.',
+        extension: 'Use the same structure for a bug you have seen. Replace personal details with made-up values before sharing.'
+      },
       visual: visuals['compact-command'],
       moduleId: 'mod-5-claude-cli',
       number: 4,

@@ -6,6 +6,10 @@ export const MODULE_4: CurriculumModule = {
   number: 4,
   title: 'AI Harnesses, Tools & Agents',
   subtitle: 'Understand the leap from text-only chatbots to AI agents that read files, use tools, and ship real work safely.',
+  project: {
+    title: 'Give an agent the right tools',
+    goal: 'Equip an assistant to repair the café menu, inspect its work and keep publishing under human control.'
+  },
   icon: 'cpu',
   accentHex: '#8B5CF6',
   estimatedMinutes: 12,
@@ -13,6 +17,14 @@ export const MODULE_4: CurriculumModule = {
   chapters: [
     {
       id: 'ch-4-1',
+      activity: {
+        title: 'Connect a model to its tools',
+        minutes: 3,
+        task: 'Make a menu assistant that can inspect the menu and preview a change. The owner wants to publish it personally. Connect only the tools needed.',
+        hint: 'Start with the menu reader. Add a draft preview so the owner can see the edit before it goes live.',
+        takeaway: 'The model proposed an edit. The surrounding software, also called a harness, supplied the file and showed the preview. The tools you connect determine which actions are possible.',
+        extension: 'Disconnect the reader and inspect the trace. Which part of the assistant’s answer can it still support?'
+      },
       visual: visuals['ai-harness'],
       moduleId: 'mod-4-harnesses-agents',
       number: 1,
@@ -109,6 +121,14 @@ export const MODULE_4: CurriculumModule = {
     },
     {
       id: 'ch-4-2',
+      activity: {
+        title: 'Limit an agent’s permissions',
+        minutes: 3,
+        task: 'Set permissions for a menu price update. The agent needs to read the price sheet and edit the draft. Everything else stays private.',
+        hint: 'Use read access for the price sheet, edit access for the draft and no access for the other resources.',
+        takeaway: 'The connector exposes specific resources. A protocol like MCP can standardize the connection. You still choose which operations to permit, including which files can be read.',
+        extension: 'List three resources used by a typical work task. Give each the smallest permission that lets the task succeed.'
+      },
       visual: visuals['tool-calling'],
       moduleId: 'mod-4-harnesses-agents',
       number: 2,
@@ -206,6 +226,14 @@ export const MODULE_4: CurriculumModule = {
     },
     {
       id: 'ch-4-3',
+      activity: {
+        title: 'Walk an agent through a repair',
+        minutes: 3,
+        task: 'Fix a broken menu link in a simulated project. Inspect the file, patch the draft, run a check and leave the result for the owner.',
+        hint: 'Use the result of each step to choose the next. Inspect before editing and test the draft before asking for review.',
+        takeaway: 'You used each observation to guide the next action and stopped for review. When an agent repeats a failed command, pause and supply new evidence.',
+        extension: 'Write down the evidence you would want to see before approving a real change to a public page.'
+      },
       visual: visuals['agent-loop'],
       moduleId: 'mod-4-harnesses-agents',
       number: 3,
@@ -303,6 +331,14 @@ export const MODULE_4: CurriculumModule = {
     },
     {
       id: 'ch-4-4',
+      activity: {
+        title: 'Write the agent’s rulebook',
+        minutes: 3,
+        task: 'Organize the café’s instructions. Keep everyday guidance short, move occasional procedures into a skill and enforce hard limits in permissions.',
+        hint: 'Think about when each line applies. A restriction that must hold even if the model ignores the text belongs in tool settings.',
+        takeaway: 'The project file now holds everyday guidance. The skill supplies a procedure on demand. Tool permissions enforce access boundaries independently of the model.',
+        extension: 'Write one project rule that a teammate could test by looking at a finished change.'
+      },
       visual: visuals['claude-md'],
       moduleId: 'mod-4-harnesses-agents',
       number: 4,

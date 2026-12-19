@@ -26,8 +26,8 @@ export const meter = (value, max, name) =>
 export function bookmark(state, chapter) {
   const saved = state.saved.includes(chapter.id)
   const title = saved ? 'Remove from saved' : 'Save lesson'
-  return `<button class="icon-btn bookmark" data-save="${chapter.id}" data-title="${esc(chapter.title)}" aria-pressed="${saved}"
-    aria-label="${title} · ${esc(chapter.title)}" title="${title}">${icon('saved', 19)}</button>`
+  return `<button class="icon-btn bookmark" data-save="${chapter.id}" data-title="${esc(chapter.activity.title)}" aria-pressed="${saved}"
+    aria-label="${title} · ${esc(chapter.activity.title)}" title="${title}">${icon('saved', 19)}</button>`
 }
 
 export function header(state, page) {
@@ -88,7 +88,7 @@ export function settings(state) {
   return `<h2 id="dialog-title">Settings</h2>${appearance(state)}
     <div class="local-note">
       <strong data-cache-status>Local progress</strong>
-      <p>Lessons, scores, and saved items stay in this browser. Clearing site data erases them. Progress is separate from the open-source Android and desktop apps.</p>
+      <p>Activity progress, website designs, scores and bookmarks stay in this browser. Clearing site data erases them. Progress is separate from the open-source Android and desktop apps.</p>
     </div>
     <button class="link-row" data-action="story">${icon('playCircle')} How Marain works ${icon('right')}</button>
     <a class="link-row" href="https://github.com/piyushbodaa/marain" target="_blank" rel="noopener noreferrer">${icon('smartphone')} Android &amp; desktop apps (GitHub) ${icon('right')}</a>
@@ -97,9 +97,9 @@ export function settings(state) {
 
 export function story(i) {
   const slides = [
-    ['book', 'Get to know AI', 'Start with everyday comparisons. In your first few minutes, you’ll learn how AI spots patterns, picks words, and powers the apps you use.'],
+    ['spark', 'Learn by doing', 'Run a fictional café. Label reviews, write prompts and build a small app. Try each task first, use a hint if you get stuck and open the lesson notes for demos.'],
     ['trophy', 'Put it to the test', 'Try three questions after each lesson. Get two right to pass. Each unit ends with four questions. Get three right to master that unit and move toward C2.'],
-    ['cards', 'Build a daily habit', 'Look up unfamiliar words in the dictionary and flip through flashcards. Earn 50 XP a day by reading, practicing, and learning new terms. Come back tomorrow to keep your streak going.'],
+    ['cards', 'Build a daily habit', 'Look up unfamiliar words in the dictionary and flip through flashcards. Earn 50 XP a day by completing activities, practicing and learning new terms. Come back tomorrow to keep your streak going.'],
   ]
   const index = Math.max(0, Math.min(slides.length - 1, i))
   const [glyph, title, desc] = slides[index]

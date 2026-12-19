@@ -78,7 +78,7 @@ function summary(state, units, unit, chapter, result, answers, exit) {
       <p class="eyebrow">Unit ${pad(unit.number)} · ${chapter ? 'Practice' : 'Mastery check'}</p>
       <h1>${pass ? chapter ? 'Lesson passed!' : 'Unit mastered!' : 'Keep practicing'}</h1>
       ${unlocked ? `<h2>New level · ${tier.code} ${tier.name}</h2>` : ''}
-      <p>${pass ? inline(chapter?.title ?? unit.title) : `Get at least ${required(item)} of ${total} correct to pass. You can try again anytime.`}</p>
+      <p>${pass ? inline(chapter?.activity.title ?? unit.project.title) : `Get at least ${required(item)} of ${total} correct to pass. You can try again anytime.`}</p>
       <div class="score">
         <div><b>${correct} / ${total}</b>Correct</div>
         <div><b>${percent(correct, total)}%</b>Accuracy</div>

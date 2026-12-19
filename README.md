@@ -18,7 +18,7 @@ The web, desktop and Android apps share [60 screenshots and 52 recordings](packa
 
 ```text
 .
-├── packages/curriculum/   # Single source of truth: 7 units, 28 chapters, 84 drills, 7 Unit Mastery Checks, 50 Phrasebook terms
+├── packages/curriculum/   # Single source of truth: 7 units, 28 chapters with activities, 84 drills, 7 Unit Mastery Checks, 50 Phrasebook terms
 ├── apps/android/          # Marain Android App (app.marain.learn) — Kotlin + Jetpack Compose + Material 3 (100% offline)
 ├── apps/marain-web/       # Offline-capable browser course and privacy policy at https://marain.fun
 └── apps/desktop/          # Marain Studio — Desktop Companion (Electron + React + TS + Vite + Tailwind) with 6 hands-on labs
@@ -70,7 +70,21 @@ See [apps/android/PLAY_CONSOLE_UPLOAD.md](apps/android/PLAY_CONSOLE_UPLOAD.md) f
 
 ## 2. Web app (`apps/marain-web/`)
 
-Open [Marain](https://marain.fun) to study all seven units in a phone or desktop browser. The web app includes the lesson reader, practice drills, unit mastery checks, [AI dictionary](https://marain.fun/dictionary) with 1,000 entries and a quiz that covers all 1,000 terms in five-question rounds, [flashcards](https://marain.fun/#flashcards), bookmarks, and fluency milestones. The same scoring rules apply on Android and the web.
+[Start with four café reviews](https://marain.fun/learn/1/1). Label them, compare a nearest-neighbor classifier with a keyword rule and try a new review that fools the classifier. Every lesson opens with a task, offers a hint and explains the outcome. Open **Lesson notes** for the original chapter, examples and recordings. Use **Review the key ideas** for a short refresher before practice.
+
+| Unit | What you do in the browser |
+|---|---|
+| 1. Test an AI assistant | Train a filter, build two replies, select models and supply chat context. |
+| 2. Write prompts you can verify | Trim tokens, fit sources into a context window, draft a prompt and correct an answer. |
+| 3. Set up a safe AI budget | Compare bills, rotate a fictional key, inspect a request path and estimate costs. |
+| 4. Give an agent the right tools | Connect tools, scope permissions, repair a link and organize instructions. |
+| 5. Review an AI coding session | Navigate a practice terminal, limit access, review a diff and hand off a bug. |
+| 6. Build a café website | Design the page, write a brief, check narrow and wide layouts and download a working site. |
+| 7. Build and test an order counter | Compare storage behaviors, assemble the core actions, reproduce a bug and test recovery. |
+
+The activities run locally without an account, model calls, shell access or API keys. Simulations use sample data and illustrative prices. Text prompts use transparent local checks. The website and counter export as standalone HTML and can be downloaded again from **Progress** using the latest café design. A downloaded counter stores its own data separately when the browser permits it.
+
+Activity completion earns the existing 10 XP lesson credit once. Passing practice still grants that credit if needed. The progress page tracks completed activities separately from lesson scores. Learners can revisit any activity, practice check, [dictionary entry](https://marain.fun/dictionary) or [flashcard](https://marain.fun/#flashcards). Existing bookmarks, XP, practice scores and unit mastery remain valid.
 
 The dictionary combines the shared curriculum and web vocabulary with entries in [reference.json](apps/marain-web/reference.json). **Start here** selects Marain’s introductory terms. The broader list includes technical definitions adapted from the [public-domain AIMA glossary](https://github.com/aimacode/aima-glossary/tree/76552b30ec697cabef1ee64d72074ccff168d932) and [Wikidata’s CC0 structured data](https://www.wikidata.org/wiki/Wikidata:Licensing). Each sourced entry links to its reference. The alphabetical list keeps 409 introductory entries. The other 591 were selected using document frequency in 2024–25 [ACL, EMNLP and Findings](https://aclanthology.org/) papers and [ICML](https://proceedings.mlr.press/v267/) and [AISTATS](https://proceedings.mlr.press/v238/) proceedings, with editorial adjustments for practical tools and ambiguous terms. This is an estimate of common usage. Keep entry IDs stable to preserve flashcard progress.
 
@@ -83,6 +97,8 @@ npm run dev:web       # Build and serve at http://127.0.0.1:44172
 npm run test:web      # Compare content with Android and test scoring, progression and rendering
 npm run build:web     # Build static output in apps/marain-web/dist
 ```
+
+For curriculum edits, change the unit project and chapter activity in `packages/curriculum/src/modules`. Match each chapter ID to an interactive exercise in `apps/marain-web/js/labs`. Run `npm run build:curriculum`, `npm run sync:curriculum`, `npm run test:curriculum` and `npm run test:web` from the repository root.
 
 The build reads `packages/curriculum/dist/curriculum.json` and generates an offline cache version from the deployed files. Close all tabs to activate a newly installed version. Vercel deploys `main` from `apps/marain-web` with access to files outside the root directory. Legacy `/marain` and `/marain/privacy` links still redirect to `/` and `/privacy`.
 
@@ -143,13 +159,13 @@ npm run package:win
 
 ## 4. Shared Curriculum Package (`packages/curriculum/`)
 
-All educational content is authored once in `packages/curriculum/` and compiled to `packages/curriculum/dist/curriculum.json`.
+Shared chapter text, project goals, activity briefs, questions and glossary entries are authored in `packages/curriculum/` and compiled to `packages/curriculum/dist/curriculum.json`.
 
 ```bash
 cd packages/curriculum
 npm run build      # Generates dist/curriculum.json
 npm run typecheck  # Runs strict TypeScript checks on src/
-npm test           # Validates freshness, 7 modules, 28 chapters, quizzes, mastery checks, glossary terms, markdown & 6 labs
+npm test           # Validates freshness, 7 modules, 28 chapters with activities, quizzes, mastery checks, glossary terms, markdown & 6 labs
 ```
 
 ---

@@ -6,6 +6,10 @@ export const MODULE_7: CurriculumModule = {
   number: 7,
   title: 'Build an App with AI',
   subtitle: 'Step up from static pages to real interactive apps with state, storage, fearless debugging, and safe shipping.',
+  project: {
+    title: 'Build and test an order counter',
+    goal: 'Make a small café app that survives a reload, handles an empty queue and restores a backup. Download a working copy.'
+  },
   icon: 'smartphone',
   accentHex: '#F97316',
   estimatedMinutes: 12,
@@ -13,6 +17,14 @@ export const MODULE_7: CurriculumModule = {
   chapters: [
     {
       id: 'ch-7-1',
+      activity: {
+        title: 'Make an order survive a reload',
+        minutes: 3,
+        task: 'Add an order and simulate a reload. Then enable storage, add another order and reload again. Compare what the counter remembers.',
+        hint: 'First reload with an order in memory only. Then save an order with storage on. Use the reload button inside the demo each time.',
+        takeaway: 'Temporary state disappears when the page closes. The stored count lets the app recover. This demo simulates storage, while the final download uses browser storage when available.',
+        extension: 'List two things your own app should remember after a restart and one thing that should reset.'
+      },
       visual: visuals['state'],
       moduleId: 'mod-7-build-app',
       number: 1,
@@ -110,6 +122,14 @@ export const MODULE_7: CurriculumModule = {
     },
     {
       id: 'ch-7-2',
+      activity: {
+        title: 'Build the smallest useful counter',
+        minutes: 3,
+        task: 'Choose only the features a barista needs to add and serve orders. Try both actions in the preview and finish with an empty queue.',
+        hint: 'Start with an order count and the two actions that change it. Leave optional features for another release.',
+        takeaway: 'The barista can complete one useful workflow. A small first version gives you a working checkpoint before you add storage or extras.',
+        extension: 'Describe the next feature in one sentence. How would you prove the original workflow still works?'
+      },
       visual: visuals['mvp'],
       moduleId: 'mod-7-build-app',
       number: 2,
@@ -206,6 +226,14 @@ export const MODULE_7: CurriculumModule = {
     },
     {
       id: 'ch-7-3',
+      activity: {
+        title: 'Reproduce and fix a negative count',
+        minutes: 3,
+        task: 'Serve from an empty queue to reproduce a bug. Apply a fix and test both an empty queue and a real order. The count must never drop below zero.',
+        hint: 'After seeing the bug, add a guard that stops at zero. Try serving at zero, then add and serve one real order.',
+        takeaway: 'Your first test exposed the failure. The second tested the boundary, and the third confirmed normal orders still worked. A fix that disables every button would fail that last test.',
+        extension: 'Write a bug report with your exact clicks, the count you expected and the number you actually saw.'
+      },
       visual: visuals['console-error'],
       moduleId: 'mod-7-build-app',
       number: 3,
@@ -302,6 +330,14 @@ export const MODULE_7: CurriculumModule = {
     },
     {
       id: 'ch-7-4',
+      activity: {
+        title: 'Back up and restore your app',
+        minutes: 4,
+        task: 'Add at least two orders. Save a backup, try an empty queue and restore the exact count. You can then download your working counter.',
+        hint: 'Use the backup button before clearing the practice queue. Check that the restored number matches the saved one.',
+        takeaway: 'You tested recovery from a clean start. Your standalone counter starts empty and includes add, serve, local saving and backup controls. It works without an AI account.',
+        extension: 'Open the downloaded counter, add an order and reload. Test the backup and restore controls before relying on the app.'
+      },
       visual: visuals['backup'],
       moduleId: 'mod-7-build-app',
       number: 4,
