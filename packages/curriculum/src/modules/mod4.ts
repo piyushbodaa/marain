@@ -8,7 +8,7 @@ export const MODULE_4: CurriculumModule = {
   subtitle: 'Understand the leap from text-only chatbots to AI agents that read files, use tools, and ship real work safely.',
   icon: 'cpu',
   accentHex: '#8B5CF6',
-  estimatedMinutes: 17,
+  estimatedMinutes: 12,
   recommendedLabId: 'harness-agent',
   chapters: [
     {
@@ -17,7 +17,7 @@ export const MODULE_4: CurriculumModule = {
       moduleId: 'mod-4-harnesses-agents',
       number: 1,
       title: 'Model vs. Harness: The Engine and the Car',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'Why does the exact same AI model feel mediocre in one app and magical in another? The secret is the AI Harness—the software body wrapped around the model.',
@@ -113,7 +113,7 @@ export const MODULE_4: CurriculumModule = {
       moduleId: 'mod-4-harnesses-agents',
       number: 2,
       title: 'Tool Calling, MCP & Real Permission Hygiene',
-      readMinutes: 5,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'A language model only outputs text—so how does it read files or query services? Meet Tool Calling and MCP (Model Context Protocol), plus the real security risks of both reads and writes.',
@@ -210,7 +210,7 @@ export const MODULE_4: CurriculumModule = {
       moduleId: 'mod-4-harnesses-agents',
       number: 3,
       title: 'How AI Agents Loop: Think, Act, Observe, Approve',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'A regular chatbot speaks once and stops. An AI agent runs in a self-correcting loop—thinking, using a tool, checking real feedback, pausing for your approval, and repeating until the job works.',
@@ -307,7 +307,7 @@ export const MODULE_4: CurriculumModule = {
       moduleId: 'mod-4-harnesses-agents',
       number: 4,
       title: 'Instruction Files (`CLAUDE.md`), Rules & Skills',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 30,
       summary:
         'Tired of repeating your project preferences every session? Learn how plain-English instruction files like `CLAUDE.md`, rules, and reusable skills guide your AI—and where real security boundaries actually live.',

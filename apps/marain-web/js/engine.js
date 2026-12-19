@@ -25,7 +25,7 @@ export function blank() {
 
 export const dailyXp = (state, day = today()) => state.activity[day] ?? 0
 export const streak = (state, day = today()) =>
-  Math.abs(day - state.lastDay) <= 1 ? state.streak : 0
+  state.lastDay !== null && Math.abs(day - state.lastDay) <= 1 ? state.streak : 0
 
 function earn(state, xp, day) {
   const delta = state.lastDay === null ? Infinity : day - state.lastDay
@@ -55,6 +55,13 @@ export function required(item) {
   const total = questions(item).length
   // Lesson scores round to the nearest percent, so 2/3 passes at 67%.
   return item.quiz ? Math.ceil(total * .665) : Math.ceil(total * item.passThreshold - 1e-9)
+}
+
+export function maxLessonXp(item) {
+  const total = questions(item).length
+  if (!item.quiz) return item.xpReward + 10
+  // Answers (+5 each), first-pass bonus, streak combo (+5), mark-read (+10), perfect (+10).
+  return total * 5 + Math.max(10, item.xpReward - total * 5) + (total >= 2 ? 5 : 0) + 10 + 10
 }
 
 export const passed = (state, item) => state.scores[item.id] >= required(item)

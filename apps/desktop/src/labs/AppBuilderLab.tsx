@@ -436,7 +436,7 @@ render();`;
     ${cfg.showStatsBar ? '<div id="stats" class="stats"></div>' : ''}
     <div class="card">
       <form id="add-form" class="row">
-        <input id="habit-input" type="text" placeholder="Add a new daily habit (e.g., 15m walk)..." required />
+        <input id="habit-input" type="text" aria-label="New daily habit" placeholder="Add a new daily habit (e.g., 15m walk)..." required />
         <button type="submit">+ Add Habit</button>
       </form>
       <div id="habit-list" class="list"></div>
@@ -595,9 +595,9 @@ render();`;
         <input id="people-input" type="number" min="1" max="50" style="max-width:90px;" value="3" />
       </div>
       <form id="expense-form" class="row">
-        <input id="ex-item" type="text" placeholder="Item (e.g., Coffee)" required />
-        <input id="ex-payer" type="text" placeholder="Paid by" required />
-        <input id="ex-amount" type="number" step="0.01" min="0.01" placeholder="$ Amount" required style="max-width:110px;" />
+        <input id="ex-item" type="text" aria-label="Expense item" placeholder="Item (e.g., Coffee)" required />
+        <input id="ex-payer" type="text" aria-label="Paid by" placeholder="Paid by" required />
+        <input id="ex-amount" type="number" aria-label="Amount in dollars" step="0.01" min="0.01" placeholder="$ Amount" required style="max-width:110px;" />
         <button type="submit">+ Add</button>
       </form>
       <div id="expense-list" class="list"></div>
@@ -750,8 +750,8 @@ render();`;
         <button id="next-btn" type="button">Next Card →</button>
       </div>
       <form id="card-form" class="row">
-        <input id="fc-front" type="text" placeholder="New question..." required />
-        <input id="fc-back" type="text" placeholder="Answer..." required />
+        <input id="fc-front" type="text" aria-label="Flashcard question" placeholder="New question..." required />
+        <input id="fc-back" type="text" aria-label="Flashcard answer" placeholder="Answer..." required />
         <button type="submit">+ Add Card</button>
       </form>
     </div>
@@ -913,6 +913,26 @@ export const AppBuilderLab: React.FC<LabProps> = ({
         () => `<script>\n${safeJs}\n</script>`
       );
   }, [previewFiles]);
+
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const register = (window.marain ?? window.zero2ai)?.registerPreview;
+    if (!register) {
+      setPreviewUrl(null);
+      return;
+    }
+    let active = true;
+    register(srcDoc)
+      .then((url) => {
+        if (active) setPreviewUrl(url);
+      })
+      .catch(() => {
+        if (active) setPreviewUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [srcDoc]);
 
   // Listen for live state / error events strictly from our own preview iframe
   useEffect(() => {
@@ -1448,7 +1468,8 @@ export const AppBuilderLab: React.FC<LabProps> = ({
                 ref={iframeRef}
                 key={`${activeConfig.kind}-${bugActive ? 'bug' : 'ok'}-${renderNonce}`}
                 title="Live Stateful Mini-App Preview"
-                srcDoc={srcDoc}
+                src={previewUrl ?? undefined}
+                srcDoc={previewUrl ? undefined : srcDoc}
                 sandbox="allow-scripts allow-forms"
                 className="h-[420px] w-full bg-white"
               />

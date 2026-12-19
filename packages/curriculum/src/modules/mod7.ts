@@ -8,7 +8,7 @@ export const MODULE_7: CurriculumModule = {
   subtitle: 'Step up from static pages to real interactive apps with state, storage, fearless debugging, and safe shipping.',
   icon: 'smartphone',
   accentHex: '#F97316',
-  estimatedMinutes: 18,
+  estimatedMinutes: 12,
   recommendedLabId: 'app-builder',
   chapters: [
     {
@@ -17,7 +17,7 @@ export const MODULE_7: CurriculumModule = {
       moduleId: 'mod-7-build-app',
       number: 1,
       title: 'Website vs. App: State, Storage & Backends Explained',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'A brochure website shows the same page to everyone. A real app responds to taps, updates live data (State), and remembers it tomorrow (Storage). Learn when you need a backend—and when you do not!',
@@ -114,7 +114,7 @@ export const MODULE_7: CurriculumModule = {
       moduleId: 'mod-7-build-app',
       number: 2,
       title: 'Breaking an App Idea into Tiny MVP Steps',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'The secret to building real apps with AI without getting overwhelmed is radical smallness: shrink your dream app into a tiny Minimum Viable Product (MVP) and stack one working slice at a time.',
@@ -210,7 +210,7 @@ export const MODULE_7: CurriculumModule = {
       moduleId: 'mod-7-build-app',
       number: 3,
       title: 'Debugging Without Knowing Code (Error Messages Are Clues!)',
-      readMinutes: 5,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'Seeing red error text does not mean you failed—it means your computer just handed you a treasure map! Learn the calm 3-step debugging loop anyone can use without knowing how to code.',
@@ -306,7 +306,7 @@ export const MODULE_7: CurriculumModule = {
       moduleId: 'mod-7-build-app',
       number: 4,
       title: 'Shipping Safely, Backups & Your Zero-to-One Roadmap',
-      readMinutes: 5,
+      readMinutes: 3,
       xpReward: 40,
       summary:
         'You have gone from "What even is an LLM?" to understanding websites, stateful apps, and real security hygiene. Lock in your safe-shipping checklist, secret-free backups, and next build.',

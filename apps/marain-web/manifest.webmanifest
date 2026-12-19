@@ -1,12 +1,18 @@
 {
+  "id": "/",
   "name": "Marain — Learn the language of AI",
   "short_name": "Marain",
+  "description": "Free, offline-ready AI course with 28 short lessons, practice checks, mastery milestones, a 1,000-term AI dictionary, and flashcards.",
   "start_url": "/",
+  "scope": "/",
   "display": "standalone",
+  "categories": ["education", "books"],
   "background_color": "#fafaf6",
   "theme_color": "#fafaf6",
   "icons": [
-    { "src": "/art/icon-192.png", "type": "image/png", "sizes": "192x192" },
-    { "src": "/art/icon-512.png", "type": "image/png", "sizes": "512x512" }
+    { "src": "/art/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "any" },
+    { "src": "/art/icon-192.png", "type": "image/png", "sizes": "192x192", "purpose": "maskable" },
+    { "src": "/art/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "any" },
+    { "src": "/art/icon-512.png", "type": "image/png", "sizes": "512x512", "purpose": "maskable" }
   ]
 }

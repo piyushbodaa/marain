@@ -426,9 +426,9 @@ function generateSiteCode(cfg: WebsiteConfig): GeneratedSite {
         <h2>Get in Touch</h2>
         <p>Have a question or want to collaborate? Send a quick message below.</p>
         <form id="contact-form" class="contact-form">
-          <input type="text" id="visitor-name" placeholder="Your name" required />
-          <input type="email" id="visitor-email" placeholder="you@example.com" required />
-          <textarea id="visitor-msg" rows="3" placeholder="Write a friendly hello..." required></textarea>
+          <input type="text" id="visitor-name" aria-label="Your name" placeholder="Your name" required />
+          <input type="email" id="visitor-email" aria-label="Your email" placeholder="you@example.com" required />
+          <textarea id="visitor-msg" rows="3" aria-label="Your message" placeholder="Write a friendly hello..." required></textarea>
           <button type="submit" class="btn btn-primary">Send Message</button>
           <p id="form-feedback" class="form-feedback" aria-live="polite"></p>
         </form>
@@ -861,6 +861,26 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
 
     return doc;
   }, [site]);
+
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  useEffect(() => {
+    const register = (window.marain ?? window.zero2ai)?.registerPreview;
+    if (!register) {
+      setPreviewUrl(null);
+      return;
+    }
+    let active = true;
+    register(previewSrcDoc)
+      .then((url) => {
+        if (active) setPreviewUrl(url);
+      })
+      .catch(() => {
+        if (active) setPreviewUrl(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [previewSrcDoc]);
 
   const handlePickGoal = (goal: GoalId) => {
     generateReqIdRef.current += 1;
@@ -1498,7 +1518,8 @@ Output clean, beginner-readable index.html, styles.css, and script.js with mobil
               </div>
               <iframe
                 title="Live Website Preview"
-                srcDoc={previewSrcDoc}
+                src={previewUrl ?? undefined}
+                srcDoc={previewUrl ? undefined : previewSrcDoc}
                 sandbox="allow-scripts allow-forms"
                 className="h-[460px] w-full bg-white"
               />

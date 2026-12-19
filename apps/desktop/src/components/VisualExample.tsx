@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Play, ZoomIn } from 'lucide-react';
+import { Play, X, ZoomIn } from 'lucide-react';
 import type { Visual } from '../types/curriculum';
 
 export function VisualExample({ example }: { example: Visual }) {
@@ -18,15 +18,19 @@ export function VisualExample({ example }: { example: Visual }) {
           poster={poster}
           aria-label={alt}
           controls
+          muted
           playsInline
           autoPlay
           onPlay={(event) => {
-            document.querySelectorAll('figure video').forEach(v => {
+            document.querySelectorAll('figure video').forEach((v) => {
               if (v instanceof HTMLVideoElement && v !== event.currentTarget) v.pause();
             });
           }}
           onEnded={() => setPlaying(false)}
-          onError={() => { setPlaying(false); setFailed(true); }}
+          onError={() => {
+            setPlaying(false);
+            setFailed(true);
+          }}
         />
       ) : (
         <img src={poster} alt={alt} width="1280" height="640" className="w-full" loading="lazy" />
@@ -36,15 +40,23 @@ export function VisualExample({ example }: { example: Visual }) {
           {caption}
           <span className="mt-1 block text-xs text-emerald-800 dark:text-emerald-300">
             {reference?.startsWith('https://') ? (
-              <a className="relative z-10 underline underline-offset-2" href={reference} target="_blank" rel="noopener noreferrer">
+              <a
+                className="relative z-10 underline underline-offset-2"
+                href={reference}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 {source} <span aria-hidden="true">↗</span>
               </a>
-            ) : source}
+            ) : (
+              source
+            )}
           </span>
         </span>
         {failed && <span>Video unavailable</span>}
         {seconds && !playing && !failed && (
           <button
+            type="button"
             className="flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 font-semibold text-white after:absolute after:inset-0 hover:bg-emerald-700"
             onClick={() => setPlaying(true)}
           >
@@ -52,8 +64,9 @@ export function VisualExample({ example }: { example: Visual }) {
           </button>
         )}
         <button
+          type="button"
           aria-label="Enlarge image"
-          className="relative rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
+          className="relative z-10 rounded-lg p-2 hover:bg-slate-100 dark:hover:bg-slate-800"
           onClick={() => zoom.current?.showModal()}
         >
           <ZoomIn size={19} />
@@ -61,11 +74,27 @@ export function VisualExample({ example }: { example: Visual }) {
       </figcaption>
       <dialog
         ref={zoom}
-        className="max-h-[92vh] max-w-[94vw] cursor-zoom-out rounded-xl backdrop:bg-black/75"
+        className="max-h-[92vh] max-w-[94vw] rounded-xl bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-black/75 dark:bg-slate-900 dark:text-slate-100"
         aria-label="Enlarged example"
-        onClick={() => zoom.current?.close()}
+        onCancel={(e) => e.stopPropagation()}
+        onKeyDown={(e) => {
+          if (e.key === 'Escape') e.stopPropagation();
+        }}
+        onClick={(e) => {
+          if (e.target === zoom.current) zoom.current?.close();
+        }}
       >
-        <img src={poster} alt={alt} className="max-h-[90vh] object-contain" loading="lazy" />
+        <div className="flex items-center justify-end border-b border-slate-200 px-2 py-1.5 dark:border-slate-700">
+          <button
+            type="button"
+            aria-label="Close enlarged image"
+            onClick={() => zoom.current?.close()}
+            className="rounded-lg p-1.5 text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
+          >
+            <X size={18} />
+          </button>
+        </div>
+        <img src={poster} alt={alt} className="max-h-[84vh] object-contain" loading="lazy" />
       </dialog>
     </figure>
   );
@@ -73,9 +102,12 @@ export function VisualExample({ example }: { example: Visual }) {
 
 export function ReviewExample({ example }: { example: Visual }) {
   return (
-    <details className="mt-2" onToggle={e => {
-      if (!e.currentTarget.open) e.currentTarget.querySelector('video')?.pause();
-    }}>
+    <details
+      className="mt-2"
+      onToggle={(e) => {
+        if (!e.currentTarget.open) e.currentTarget.querySelector('video')?.pause();
+      }}
+    >
       <summary className="cursor-pointer font-semibold">See a visual example</summary>
       <VisualExample example={example} />
     </details>

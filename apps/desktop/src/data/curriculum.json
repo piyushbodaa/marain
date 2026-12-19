@@ -7,10 +7,10 @@
       "id": "mod-1-what-is-ai",
       "number": 1,
       "title": "What Even Is AI?",
-      "subtitle": "A crisp 5-minute foundation: how modern AI works, which model to pick, and what chat apps hide under the hood.",
+      "subtitle": "A crisp foundation: how modern AI works, which model to pick, and what chat apps hide under the hood.",
       "icon": "brain",
       "accentHex": "#10B981",
-      "estimatedMinutes": 5,
+      "estimatedMinutes": 8,
       "recommendedLabId": null,
       "chapters": [
         {
@@ -26,7 +26,7 @@
           "moduleId": "mod-1-what-is-ai",
           "number": 1,
           "title": "Rules vs. Patterns: Why AI Feels Different",
-          "readMinutes": 1,
+          "readMinutes": 2,
           "xpReward": 25,
           "summary": "Regular software obeys exact rules written by programmers. Modern AI learns fuzzy patterns from millions of examples—making it great at messy language and unreliable at exact math.",
           "analogy": {
@@ -166,7 +166,7 @@
           "moduleId": "mod-1-what-is-ai",
           "number": 2,
           "title": "How LLMs Write: One Token at a Time",
-          "readMinutes": 1,
+          "readMinutes": 2,
           "xpReward": 25,
           "summary": "A Large Language Model does not retrieve stored answers from a vault. It builds every reply fresh by predicting the next chunk of text—which explains both its creativity and its confident mistakes.",
           "analogy": {
@@ -434,7 +434,7 @@
           "moduleId": "mod-1-what-is-ai",
           "number": 4,
           "title": "Raw Models vs. AI Apps: What the Wrapper Adds",
-          "readMinutes": 1,
+          "readMinutes": 2,
           "xpReward": 25,
           "summary": "A raw AI model only takes input and outputs text—with zero memory between turns. Everything else you see in ChatGPT, Claude, or Gemini comes from the app wrapped around it.",
           "analogy": {
@@ -664,7 +664,7 @@
       "subtitle": "Learn how AI slices your text, why it forgets long chats, and how to prompt cleanly.",
       "icon": "layers",
       "accentHex": "#3B82F6",
-      "estimatedMinutes": 16,
+      "estimatedMinutes": 12,
       "recommendedLabId": "tokenizer",
       "chapters": [
         {
@@ -680,7 +680,7 @@
           "moduleId": "mod-2-tokens-prompts",
           "number": 1,
           "title": "What Are Tokens? Why AI Reads Chunks, Not Letters",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 25,
           "summary": "AI does not read English letter by letter or even strictly word by word. Before a model sees your message, a tokenizer chops it into bite-sized numbered pieces called tokens.",
           "analogy": {
@@ -812,7 +812,7 @@
           "moduleId": "mod-2-tokens-prompts",
           "number": 2,
           "title": "The Context Window: AI’s Working Desk",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 25,
           "summary": "Every AI model has a fixed \"working desk\" called its context window. Understanding how that desk fills up explains why super long chats get sluggish, pricey, or forgetful—and how to keep them sharp.",
           "analogy": {
@@ -944,7 +944,7 @@
           "moduleId": "mod-2-tokens-prompts",
           "number": 3,
           "title": "System Prompts, User Prompts & Temperature",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 25,
           "summary": "Great results come less from \"secret magic prompts\" and more from clear roles, concrete context, and knowing how the creativity dial (temperature) shapes replies.",
           "analogy": {
@@ -1084,7 +1084,7 @@
           "moduleId": "mod-2-tokens-prompts",
           "number": 4,
           "title": "Hallucinations: Why AI Sounds Confident When It’s Wrong",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 25,
           "summary": "AI does not lie out of malice—it invents plausible-sounding falsehoods because predicting smooth text is its core job. Learn the simple verification habits that keep you completely safe.",
           "analogy": {
@@ -1306,7 +1306,7 @@
       "subtitle": "Demystify subscriptions vs. pay-as-you-go credits, API key hygiene, real billing safeguards, and free local AI.",
       "icon": "key",
       "accentHex": "#F59E0B",
-      "estimatedMinutes": 17,
+      "estimatedMinutes": 12,
       "recommendedLabId": "api-credits",
       "chapters": [
         {
@@ -1321,7 +1321,7 @@
           "moduleId": "mod-3-credits-keys",
           "number": 1,
           "title": "Chat Subscriptions vs. Pay-As-You-Go AI Credits",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "Paying $20/month for ChatGPT Plus or Claude Pro is completely separate from developer API billing. Learn how prepaid credits, postpaid cloud billing, and spending safeguards really work.",
           "analogy": {
@@ -1451,7 +1451,7 @@
           "moduleId": "mod-3-credits-keys",
           "number": 2,
           "title": "What Is an API & an API Key? (The Waiter and the Pass)",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "An API is a clean digital doorway for software to talk to software, and an API key is the secret credential proving which project and billing account placed the order.",
           "analogy": {
@@ -1591,7 +1591,7 @@
           "moduleId": "mod-3-credits-keys",
           "number": 3,
           "title": "Keeping API Keys Safe: `.env` Truths, Frontends & Limits",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "A `.env` file is useful—not magic armor. Learn the real security rules pros follow: keep keys off frontends, understand what `.env` and `.gitignore` actually protect, and layer your cost limits.",
           "analogy": {
@@ -1732,7 +1732,7 @@
           "moduleId": "mod-3-credits-keys",
           "number": 4,
           "title": "Reading Token Pricing & Free Local Models Like Ollama",
-          "readMinutes": 5,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "AI pricing tables look cryptic until you learn one trick: reading \"per 1M tokens\" and distinguishing input vs. output costs. Plus, learn how open-weights tools like Ollama run real AI locally for $0.",
           "analogy": {
@@ -1953,7 +1953,7 @@
       "subtitle": "Understand the leap from text-only chatbots to AI agents that read files, use tools, and ship real work safely.",
       "icon": "cpu",
       "accentHex": "#8B5CF6",
-      "estimatedMinutes": 17,
+      "estimatedMinutes": 12,
       "recommendedLabId": "harness-agent",
       "chapters": [
         {
@@ -1969,7 +1969,7 @@
           "moduleId": "mod-4-harnesses-agents",
           "number": 1,
           "title": "Model vs. Harness: The Engine and the Car",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "Why does the exact same AI model feel mediocre in one app and magical in another? The secret is the AI Harness—the software body wrapped around the model.",
           "analogy": {
@@ -2102,7 +2102,7 @@
           "moduleId": "mod-4-harnesses-agents",
           "number": 2,
           "title": "Tool Calling, MCP & Real Permission Hygiene",
-          "readMinutes": 5,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "A language model only outputs text—so how does it read files or query services? Meet Tool Calling and MCP (Model Context Protocol), plus the real security risks of both reads and writes.",
           "analogy": {
@@ -2243,7 +2243,7 @@
           "moduleId": "mod-4-harnesses-agents",
           "number": 3,
           "title": "How AI Agents Loop: Think, Act, Observe, Approve",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "A regular chatbot speaks once and stops. An AI agent runs in a self-correcting loop—thinking, using a tool, checking real feedback, pausing for your approval, and repeating until the job works.",
           "analogy": {
@@ -2384,7 +2384,7 @@
           "moduleId": "mod-4-harnesses-agents",
           "number": 4,
           "title": "Instruction Files (`CLAUDE.md`), Rules & Skills",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "Tired of repeating your project preferences every session? Learn how plain-English instruction files like `CLAUDE.md`, rules, and reusable skills guide your AI—and where real security boundaries actually live.",
           "analogy": {
@@ -2607,7 +2607,7 @@
       "subtitle": "Conquer terminal anxiety and learn how to partner safely with AI coding CLIs inside a project folder.",
       "icon": "terminal",
       "accentHex": "#EC4899",
-      "estimatedMinutes": 18,
+      "estimatedMinutes": 12,
       "recommendedLabId": "claude-cli",
       "chapters": [
         {
@@ -2623,7 +2623,7 @@
           "moduleId": "mod-5-claude-cli",
           "number": 1,
           "title": "No-Fear Intro to the Terminal (CLI)",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "Movies make the terminal window look like hacker magic, yet it is just a text-based way to navigate folders. Learn the four everyday commands—and the real truth about terminal safety.",
           "analogy": {
@@ -2763,7 +2763,7 @@
           "moduleId": "mod-5-claude-cli",
           "number": 2,
           "title": "What Is Claude Code CLI & How to Scope It Safely",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 30,
           "summary": "Claude Code (and sibling AI CLIs like Gemini CLI and Codex CLI) puts an AI agent inside your project folder—removing copy-paste gymnastics while requiring disciplined folder scoping.",
           "analogy": {
@@ -2902,7 +2902,7 @@
           "moduleId": "mod-5-claude-cli",
           "number": 3,
           "title": "Your First AI CLI Session: Explain, Edit, Review Diff & Undo",
-          "readMinutes": 5,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "Follow the calm four-beat rhythm every confident AI builder uses: ask the AI to explain first, request one small edit, read the red-and-green diff before approving, and checkpoint safely with Git.",
           "analogy": {
@@ -3044,7 +3044,7 @@
           "moduleId": "mod-5-claude-cli",
           "number": 4,
           "title": "Power Workflows: Planning, Exact Errors, `/compact` & Command Safety",
-          "readMinutes": 5,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "Level up from curious beginner to calm, security-minded builder with four everyday habits: plan before editing, share exact errors, compact context cleanly, and reject unsafe shell permissions.",
           "analogy": {
@@ -3267,7 +3267,7 @@
       "subtitle": "Go from blank idea to a polished, mobile-friendly website live on the internet—no prior coding required.",
       "icon": "globe",
       "accentHex": "#06B6D4",
-      "estimatedMinutes": 17,
+      "estimatedMinutes": 12,
       "recommendedLabId": "website-builder",
       "chapters": [
         {
@@ -3283,7 +3283,7 @@
           "moduleId": "mod-6-build-website",
           "number": 1,
           "title": "How Websites Work: HTML, CSS & JavaScript in 3 Minutes",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "You do not need to memorize web code to build great websites with AI—you just need a 3-minute mental map of the three files inside every site so you know what to ask for.",
           "analogy": {
@@ -3421,7 +3421,7 @@
           "moduleId": "mod-6-build-website",
           "number": 2,
           "title": "Writing a Clear Mini-Spec Instead of Vague Prompts",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "Why do some AI-generated websites look generic and purple-neon while others look custom-crafted by a boutique studio? The entire difference happens in the 2-minute Mini-Spec you write first.",
           "analogy": {
@@ -3551,7 +3551,7 @@
           "moduleId": "mod-6-build-website",
           "number": 3,
           "title": "Iterating Live & Fixing Visual Bugs with AI",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "Almost no great website is born perfect on prompt #1—the magic happens in tiny, joyful 30-second iterations! Learn how to inspect on desktop & mobile and steer AI like a creative director.",
           "analogy": {
@@ -3690,7 +3690,7 @@
           "moduleId": "mod-6-build-website",
           "number": 4,
           "title": "Putting Your Website on the Internet for Free",
-          "readMinutes": 5,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "Turn your local `index.html` folder into a real public `https://` website anyone in the world can open—using free, beginner-friendly static hosts in less than two minutes.",
           "analogy": {
@@ -3912,7 +3912,7 @@
       "subtitle": "Step up from static pages to real interactive apps with state, storage, fearless debugging, and safe shipping.",
       "icon": "smartphone",
       "accentHex": "#F97316",
-      "estimatedMinutes": 18,
+      "estimatedMinutes": 12,
       "recommendedLabId": "app-builder",
       "chapters": [
         {
@@ -3928,7 +3928,7 @@
           "moduleId": "mod-7-build-app",
           "number": 1,
           "title": "Website vs. App: State, Storage & Backends Explained",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "A brochure website shows the same page to everyone. A real app responds to taps, updates live data (State), and remembers it tomorrow (Storage). Learn when you need a backend—and when you do not!",
           "analogy": {
@@ -4063,7 +4063,7 @@
           "moduleId": "mod-7-build-app",
           "number": 2,
           "title": "Breaking an App Idea into Tiny MVP Steps",
-          "readMinutes": 4,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "The secret to building real apps with AI without getting overwhelmed is radical smallness: shrink your dream app into a tiny Minimum Viable Product (MVP) and stack one working slice at a time.",
           "analogy": {
@@ -4192,7 +4192,7 @@
           "moduleId": "mod-7-build-app",
           "number": 3,
           "title": "Debugging Without Knowing Code (Error Messages Are Clues!)",
-          "readMinutes": 5,
+          "readMinutes": 3,
           "xpReward": 35,
           "summary": "Seeing red error text does not mean you failed—it means your computer just handed you a treasure map! Learn the calm 3-step debugging loop anyone can use without knowing how to code.",
           "analogy": {
@@ -4325,7 +4325,7 @@
           "moduleId": "mod-7-build-app",
           "number": 4,
           "title": "Shipping Safely, Backups & Your Zero-to-One Roadmap",
-          "readMinutes": 5,
+          "readMinutes": 3,
           "xpReward": 40,
           "summary": "You have gone from \"What even is an LLM?\" to understanding websites, stateful apps, and real security hygiene. Lock in your safe-shipping checklist, secret-free backups, and next build.",
           "analogy": {

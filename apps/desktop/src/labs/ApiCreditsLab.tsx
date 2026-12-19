@@ -122,11 +122,11 @@ const SECURITY_SCENARIOS: SecurityScenario[] = [
   },
   {
     id: 'billing-cap',
-    title: 'Scenario 4: Setting a $5 hard spending cap',
-    snippet: `Billing Dashboard -> Usage Limits:\nMonthly Hard Limit: $5.00\nAuto-Recharge: OFF`,
+    title: 'Scenario 4: Using prepaid credits with Auto-Recharge OFF',
+    snippet: `OpenAI / Anthropic Billing -> Limits:\nPrepaid Credit Balance: $5.00\nAuto-Recharge: OFF (Google Cloud: set API quota caps too)`,
     isSafe: true,
     explanation:
-      'Smart move! Prepaid credits with auto-recharge OFF and a low $5 cap guarantee you can never get a surprise bill while learning or testing code.',
+      'Smart move! On providers that support prepaid balances (like OpenAI and Anthropic), turning Auto-Recharge OFF prevents surprise bills. Note that Google Cloud/Gemini billing budgets only send alerts and do not hard-stop spending unless you also cap API quotas.',
   },
 ];
 

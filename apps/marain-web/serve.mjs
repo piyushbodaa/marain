@@ -7,19 +7,31 @@ import { videoRange } from './js/range.js'
 const config = JSON.parse(readFileSync('vercel.json'))
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
-  '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.ttf': 'font/ttf',
-  '.webmanifest': 'application/manifest+json', '.json': 'application/json',
+  '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json', '.json': 'application/json',
   '.txt': 'text/plain', '.xml': 'application/xml', '.mp4': 'video/mp4',
 }
 const root = resolve('dist')
 createServer((req, res) => {
+  if (req.method !== 'GET' && req.method !== 'HEAD') {
+    res.setHeader('Allow', 'GET, HEAD')
+    return res.writeHead(405).end()
+  }
   const path = new URL(req.url, 'http://localhost').pathname
-  const route = config.redirects.find(r => r.source === path)
+  const route = config.redirects.find(r => !r.has && r.source === path)
   if (route) return res.writeHead(route.statusCode, { Location: route.destination }).end()
   for (const { key, value } of config.headers[0].headers) {
+    if (key === 'Strict-Transport-Security') continue
     res.setHeader(key, value.replace('; upgrade-insecure-requests', ''))
   }
-  let file = resolve(root, '.' + (path === '/' ? '/index.html' : ['/privacy', '/dictionary'].includes(path) ? path + '.html' : path))
+  let target = path === '/' ? '/index.html' : path
+  let file = resolve(root, '.' + target)
+  if ((!existsSync(file) || !statSync(file).isFile()) && !extname(target)) {
+    const cleanHtml = resolve(root, '.' + target + '.html')
+    if (cleanHtml.startsWith(root + sep) && existsSync(cleanHtml) && statSync(cleanHtml).isFile()) {
+      file = cleanHtml
+    }
+  }
   if (!file.startsWith(root + sep) || !existsSync(file) || !statSync(file).isFile()) {
     res.statusCode = 404
     file = resolve(root, '404.html')
@@ -29,8 +41,11 @@ createServer((req, res) => {
   if (extname(file) === '.mp4') {
     res.setHeader('Accept-Ranges', 'bytes')
     const range = videoRange(req.headers.range, body.length)
-    if (range) return res.writeHead(range.status, range.headers)
-      .end(range.status === 206 ? body.subarray(range.start, range.end + 1) : undefined)
+    if (range) {
+      res.writeHead(range.status, range.headers)
+      return res.end(req.method === 'HEAD' || range.status !== 206 ? undefined : body.subarray(range.start, range.end + 1))
+    }
   }
-  res.end(body)
+  res.setHeader('Content-Length', String(body.length))
+  res.end(req.method === 'HEAD' ? undefined : body)
 }).listen(44172, '127.0.0.1', () => console.log('Marain running at http://127.0.0.1:44172'))

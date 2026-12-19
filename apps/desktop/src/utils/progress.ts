@@ -330,8 +330,9 @@ export function stripSecretsForPersistence(progress: UserProgress): UserProgress
 
 export async function loadPersistedProgress(): Promise<UserProgress> {
   try {
-    if (window.zero2ai?.loadProgress) {
-      const fromDisk = await window.zero2ai.loadProgress();
+    const bridge = window.marain ?? window.zero2ai;
+    if (bridge?.loadProgress) {
+      const fromDisk = await bridge.loadProgress();
       if (fromDisk) {
         return normalizeProgress(fromDisk);
       }
@@ -378,8 +379,9 @@ export async function savePersistedProgress(progress: UserProgress): Promise<voi
   }
 
   try {
-    if (window.zero2ai?.saveProgress) {
-      await window.zero2ai.saveProgress(safePayload);
+    const bridge = window.marain ?? window.zero2ai;
+    if (bridge?.saveProgress) {
+      await bridge.saveProgress(safePayload);
     }
   } catch {
     // Ignore IPC errors in web preview

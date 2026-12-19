@@ -8,7 +8,7 @@ export const MODULE_6: CurriculumModule = {
   subtitle: 'Go from blank idea to a polished, mobile-friendly website live on the internet—no prior coding required.',
   icon: 'globe',
   accentHex: '#06B6D4',
-  estimatedMinutes: 17,
+  estimatedMinutes: 12,
   recommendedLabId: 'website-builder',
   chapters: [
     {
@@ -17,7 +17,7 @@ export const MODULE_6: CurriculumModule = {
       moduleId: 'mod-6-build-website',
       number: 1,
       title: 'How Websites Work: HTML, CSS & JavaScript in 3 Minutes',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'You do not need to memorize web code to build great websites with AI—you just need a 3-minute mental map of the three files inside every site so you know what to ask for.',
@@ -114,7 +114,7 @@ export const MODULE_6: CurriculumModule = {
       moduleId: 'mod-6-build-website',
       number: 2,
       title: 'Writing a Clear Mini-Spec Instead of Vague Prompts',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'Why do some AI-generated websites look generic and purple-neon while others look custom-crafted by a boutique studio? The entire difference happens in the 2-minute Mini-Spec you write first.',
@@ -210,7 +210,7 @@ export const MODULE_6: CurriculumModule = {
       moduleId: 'mod-6-build-website',
       number: 3,
       title: 'Iterating Live & Fixing Visual Bugs with AI',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'Almost no great website is born perfect on prompt #1—the magic happens in tiny, joyful 30-second iterations! Learn how to inspect on desktop & mobile and steer AI like a creative director.',
@@ -307,7 +307,7 @@ export const MODULE_6: CurriculumModule = {
       moduleId: 'mod-6-build-website',
       number: 4,
       title: 'Putting Your Website on the Internet for Free',
-      readMinutes: 5,
+      readMinutes: 3,
       xpReward: 35,
       summary:
         'Turn your local `index.html` folder into a real public `https://` website anyone in the world can open—using free, beginner-friendly static hosts in less than two minutes.',

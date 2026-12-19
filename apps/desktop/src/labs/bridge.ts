@@ -650,7 +650,7 @@ export async function runSafeCommand(
     if (rest.length === 1 && rest[0] === '--version') {
       return {
         ok: true,
-        stdout: 'Install in your real Linux terminal with: npm install -g @anthropic-ai/claude-code',
+        stdout: 'Install in your real desktop terminal with: npm install -g @anthropic-ai/claude-code',
         stderr: '',
         exitCode: 0,
         cwd: currentDir,

@@ -34,7 +34,8 @@ export default function App() {
   progressRef.current = progress;
 
   const [hydrated, setHydrated] = useState(false);
-  const userMutatedBeforeHydrationRef = useRef(false);
+  const hydratedRef = useRef(false);
+  const pendingUpdatersRef = useRef<Array<(prev: UserProgress) => UserProgress>>([]);
 
   const [apiKeyStatus, setApiKeyStatus] = useState<ApiKeyStatusMap>(() => ({
     ...EMPTY_API_KEY_STATUS,
@@ -57,7 +58,9 @@ export default function App() {
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const commitProgress = useCallback((updater: (prev: UserProgress) => UserProgress) => {
-    userMutatedBeforeHydrationRef.current = true;
+    if (!hydratedRef.current) {
+      pendingUpdatersRef.current.push(updater);
+    }
     const next = updater(progressRef.current);
     progressRef.current = next;
     setProgress(next);
@@ -80,49 +83,28 @@ export default function App() {
     loadPersistedProgress()
       .then((loaded) => {
         if (!active) return;
-        if (!userMutatedBeforeHydrationRef.current) {
-          progressRef.current = loaded;
-          setProgress(loaded);
-        } else {
-          // Preserve early user interactions made before async hydration finished
-          const current = progressRef.current;
-          const merged: UserProgress = {
-            ...loaded,
-            xp: Math.max(loaded.xp, current.xp),
-            completedChapters: Array.from(
-              new Set([...loaded.completedChapters, ...current.completedChapters])
-            ),
-            completedLabs: Array.from(
-              new Set([...loaded.completedLabs, ...current.completedLabs])
-            ),
-            bookmarkedChapters: Array.from(
-              new Set([...loaded.bookmarkedChapters, ...current.bookmarkedChapters])
-            ),
-            completedQuizzes: { ...loaded.completedQuizzes, ...current.completedQuizzes },
-            completedMasteryChecks: {
-              ...loaded.completedMasteryChecks,
-              ...current.completedMasteryChecks,
-            },
-            lastChapterId: current.lastChapterId ?? loaded.lastChapterId,
-            theme: current.theme,
-            checklistDismissed: loaded.checklistDismissed || current.checklistDismissed,
-            apiConfig: current.apiConfig,
-          };
-          progressRef.current = merged;
-          setProgress(merged);
-        }
+        const queued = pendingUpdatersRef.current;
+        pendingUpdatersRef.current = [];
+        const finalState =
+          queued.length > 0
+            ? queued.reduce((acc, updater) => updater(acc), loaded)
+            : loaded;
+        progressRef.current = finalState;
+        setProgress(finalState);
       })
       .catch(() => {
         // Keep safe default progress on storage error
       })
       .finally(() => {
         if (active) {
+          hydratedRef.current = true;
           setHydrated(true);
         }
       });
 
-    if (window.zero2ai?.getApiKeyStatus) {
-      window.zero2ai
+    const bridge = window.marain ?? window.zero2ai;
+    if (bridge?.getApiKeyStatus) {
+      bridge
         .getApiKeyStatus()
         .then((status) => {
           if (active && status) {
@@ -200,10 +182,11 @@ export default function App() {
         return { ok: false, encrypted: false, error: 'API key cannot be empty.' };
       }
 
-      if (window.zero2ai?.saveApiKey) {
-        const res = await window.zero2ai.saveApiKey(provider, trimmed);
-        if (res.ok && window.zero2ai.getApiKeyStatus) {
-          const fresh = await window.zero2ai.getApiKeyStatus().catch(() => null);
+      const bridge = window.marain ?? window.zero2ai;
+      if (bridge?.saveApiKey) {
+        const res = await bridge.saveApiKey(provider, trimmed);
+        if (res.ok && bridge.getApiKeyStatus) {
+          const fresh = await bridge.getApiKeyStatus().catch(() => null);
           if (fresh) {
             setApiKeyStatus(fresh);
           } else {
@@ -230,10 +213,11 @@ export default function App() {
 
   const handleClearApiKey = useCallback(
     async (provider: ProviderId): Promise<ClearApiKeyResult> => {
-      if (window.zero2ai?.clearApiKey) {
-        const res = await window.zero2ai.clearApiKey(provider);
-        if (window.zero2ai.getApiKeyStatus) {
-          const fresh = await window.zero2ai.getApiKeyStatus().catch(() => null);
+      const bridge = window.marain ?? window.zero2ai;
+      if (bridge?.clearApiKey) {
+        const res = await bridge.clearApiKey(provider);
+        if (bridge.getApiKeyStatus) {
+          const fresh = await bridge.getApiKeyStatus().catch(() => null);
           if (fresh) {
             setApiKeyStatus(fresh);
             return res;

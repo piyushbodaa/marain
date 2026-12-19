@@ -38,6 +38,10 @@ test('the offline build contains a labeled image and every advertised clip', () 
     assert.ok(alt && caption && source, id)
     const html = visual(item)
     assert.ok(html.includes(esc(source)), id)
+    if (seconds) {
+      assert.doesNotMatch(html, /aria-label="Play demo,/, id)
+      assert.ok(html.includes('Play demo'), id)
+    }
     if (reference) {
       assert.equal(new URL(reference).protocol, 'https:')
       assert.ok(html.includes(`href="${esc(reference)}"`))
@@ -47,11 +51,14 @@ test('the offline build contains a labeled image and every advertised clip', () 
     if (seconds) files.push(id + '.mp4')
   }
   assert.deepEqual(readdirSync(new URL('media/', dist)).sort(), files.sort())
+  assert.doesNotMatch(worker, /^\s*import\s/m)
+  assert.ok(worker.includes("mediaCacheName = 'marain-media-v1'"))
+  assert.ok(worker.includes("pathname.startsWith('/media/')"))
   for (const file of files) {
     const bytes = readFileSync(new URL('media/' + file, dist))
     assert.equal(file.endsWith('.mp4') ? bytes.toString('ascii', 4, 8) : bytes.toString('ascii', 8, 12),
       file.endsWith('.mp4') ? 'ftyp' : 'WEBP', file)
-    assert.ok(worker.includes(`"/media/${file}"`), file)
+    assert.ok(!worker.includes(`"/media/${file}"`), `Media should be runtime-cached, not precached: ${file}`)
   }
 })
 

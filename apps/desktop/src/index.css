@@ -56,3 +56,10 @@
 .animate-xp-pop {
   animation: xpPop 420ms ease-out;
 }
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-xp-pop,
+  .animate-spin {
+    animation: none !important;
+  }
+}

@@ -347,8 +347,8 @@ for (let mIdx = 0; mIdx < EXPECTED_MODULES.length; mIdx++) {
   // Unit 1 flagship phone-only constraints
   if (mod.number === 1) {
     assert.ok(
-      mod.estimatedMinutes <= 6,
-      `Unit 1 estimatedMinutes must be <= 6 for crisp ~5-min experience (got ${mod.estimatedMinutes})`
+      mod.estimatedMinutes <= 8,
+      `Unit 1 estimatedMinutes must be <= 8 for a quick ~8-min intro (got ${mod.estimatedMinutes})`
     );
     assert.equal(mod.recommendedLabId, null, 'Unit 1 must be phone-only (recommendedLabId: null)');
   }

@@ -1,25 +1,37 @@
 <!doctype html>
 <html lang="en">
   <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <title>Page Not Found — Marain</title>
-    <meta name="robots" content="noindex" />
-    <meta name="theme-color" content="#FAF9F5" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <link rel="stylesheet" href="/styles.css" />
+    <meta name="robots" content="noindex">
+    <meta name="theme-color" content="#fafaf6">
+    <link rel="icon" href="/art/marain.svg" type="image/svg+xml">
+    <link rel="icon" href="/favicon.ico" sizes="any">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <script src="/js/theme.js"></script>
+    <link rel="stylesheet" href="/styles.css">
   </head>
   <body>
+    <a class="skip-link" href="#main-content">Skip to content</a>
     <header>
       <div class="wrap head-inner">
         <a class="brand" href="/"><img width="38" height="38" src="/art/marain.svg" alt="">Marain</a>
         <a class="text-btn" href="/">← Learning path</a>
       </div>
     </header>
-    <main class="wrap empty">
-      <p class="eyebrow">404</p>
-      <h1>That page doesn’t exist</h1>
-      <a class="primary" href="/">Back to learning</a>
+    <main id="main-content" class="wrap" tabindex="-1">
+      <div class="empty">
+        <p class="eyebrow">404</p>
+        <h1>That page doesn’t exist</h1>
+        <p>Check the address or head back to the learning path.</p>
+        <a class="primary" href="/">Back to learning</a>
+      </div>
     </main>
+    <footer class="wrap">
+      <span>Marain by <a href="https://piyushbodaa.com" target="_blank" rel="noopener noreferrer">Piyush Bodaa</a></span>
+      <a href="/privacy">Privacy</a>
+      <a href="https://github.com/piyushbodaa/marain" target="_blank" rel="noopener noreferrer">GitHub</a>
+    </footer>
   </body>
 </html>

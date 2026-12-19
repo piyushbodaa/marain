@@ -8,7 +8,7 @@ export const MODULE_2: CurriculumModule = {
   subtitle: 'Learn how AI slices your text, why it forgets long chats, and how to prompt cleanly.',
   icon: 'layers',
   accentHex: '#3B82F6',
-  estimatedMinutes: 16,
+  estimatedMinutes: 12,
   recommendedLabId: 'tokenizer',
   chapters: [
     {
@@ -17,7 +17,7 @@ export const MODULE_2: CurriculumModule = {
       moduleId: 'mod-2-tokens-prompts',
       number: 1,
       title: 'What Are Tokens? Why AI Reads Chunks, Not Letters',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 25,
       summary:
         'AI does not read English letter by letter or even strictly word by word. Before a model sees your message, a tokenizer chops it into bite-sized numbered pieces called tokens.',
@@ -113,7 +113,7 @@ export const MODULE_2: CurriculumModule = {
       moduleId: 'mod-2-tokens-prompts',
       number: 2,
       title: 'The Context Window: AI’s Working Desk',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 25,
       summary:
         'Every AI model has a fixed "working desk" called its context window. Understanding how that desk fills up explains why super long chats get sluggish, pricey, or forgetful—and how to keep them sharp.',
@@ -209,7 +209,7 @@ export const MODULE_2: CurriculumModule = {
       moduleId: 'mod-2-tokens-prompts',
       number: 3,
       title: 'System Prompts, User Prompts & Temperature',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 25,
       summary:
         'Great results come less from "secret magic prompts" and more from clear roles, concrete context, and knowing how the creativity dial (temperature) shapes replies.',
@@ -306,7 +306,7 @@ export const MODULE_2: CurriculumModule = {
       moduleId: 'mod-2-tokens-prompts',
       number: 4,
       title: 'Hallucinations: Why AI Sounds Confident When It’s Wrong',
-      readMinutes: 4,
+      readMinutes: 3,
       xpReward: 25,
       summary:
         'AI does not lie out of malice—it invents plausible-sounding falsehoods because predicting smooth text is its core job. Learn the simple verification habits that keep you completely safe.',

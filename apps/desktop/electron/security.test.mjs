@@ -108,6 +108,13 @@ describe('Electron security helpers', () => {
       'cat evil-file-link',
       'cd evil-dir-link',
       'ls evil-dir-link',
+      'cp notes.txt .git/config',
+      'mv notes.txt .git/config',
+      'cat .git/config',
+      'touch .git/hooks/pre-commit',
+      'cp notes.txt evil-dir-link',
+      'cp notes.txt evil-file-link',
+      'mv notes.txt evil-dir-link',
       'cd ..',
     ];
 
@@ -120,7 +127,7 @@ describe('Electron security helpers', () => {
   });
 
   describe('validateSafeCommandPlan — allowed safe commands', () => {
-    it('allows pwd, ls, ls -la, echo, cat, head, tail, wc, stat, mkdir, touch, cp, mv', () => {
+    it('allows pwd, ls, ls -la, echo, cat, head, tail, wc, stat, mkdir, touch, cp, mv, find', () => {
       for (const cmd of [
         'pwd',
         'ls',
@@ -136,6 +143,7 @@ describe('Electron security helpers', () => {
         'touch new-file.txt',
         'cp notes.txt notes-copy.txt',
         'mv notes.txt notes-moved.txt',
+        'find . -maxdepth 2 -type f',
       ]) {
         const res = validateSafeCommandPlan(cmd, workspace, workspace, fakeHome);
         assert.equal(res.ok, true, `Expected "${cmd}" to succeed, got: ${res.ok ? '' : res.error}`);
@@ -168,7 +176,6 @@ describe('Electron security helpers', () => {
         'git add notes.txt',
         'git commit -m "Initial commit"',
         'git checkout -- notes.txt',
-        'find . -maxdepth 2 -type f',
       ]) {
         const res = validateSafeCommandPlan(cmd, workspace, workspace, fakeHome);
         assert.equal(res.ok, true, `Expected "${cmd}" to succeed, got: ${res.ok ? '' : res.error}`);
@@ -376,6 +383,18 @@ describe('Electron security helpers', () => {
       assert.equal(winEnv.APPDATA, 'C:\\Users\\Learner\\AppData\\Roaming');
       assert.equal(winEnv.PATHEXT, '.COM;.EXE;.BAT');
       assert.equal('SECRET_TOKEN' in winEnv, false);
+    });
+
+    it('augments non-Windows PATH for GUI-launched desktop apps while stripping secrets', () => {
+      const macEnv = buildSafeEnv('darwin', {
+        PATH: '/usr/bin:/bin',
+        HOME: '/Users/learner',
+        OPENAI_API_KEY: 'sk-must-not-leak',
+      });
+      assert.equal('OPENAI_API_KEY' in macEnv, false);
+      assert.ok(macEnv.PATH.includes('/opt/homebrew/bin'));
+      assert.ok(macEnv.PATH.includes('/usr/local/bin'));
+      assert.ok(macEnv.PATH.includes('/Users/learner/.local/bin'));
     });
 
     it('gates VITE_DEV_SERVER_URL strictly behind !isPackaged and localhost HTTP', () => {

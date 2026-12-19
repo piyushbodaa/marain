@@ -1,14 +1,18 @@
 import { icon } from './icons.js'
 import { visual } from './visual.js'
 import { blocks, bookmark, daily, esc, inline, meter, pad } from './ui.js'
-import { completed, dailyXp, goal, mastered, nextStep, passed, rank, required, unitCount } from './engine.js'
+import { completed, dailyXp, goal, mastered, maxLessonXp, nextStep, passed, rank, required, unitCount } from './engine.js'
+
+export function lessonUrl(unitNumber, chapterNumber) {
+  return `/learn/${unitNumber}/${chapterNumber}`
+}
 
 export function destination(state, units) {
   const { unit, lesson, done } = nextStep(state, units)
-  if (done) return '#progress'
-  if (!lesson) return `#mastery/${unit.number}`
-  const mode = state.read.includes(lesson.id) || lesson.id in state.scores ? 'practice' : 'lesson'
-  return `#${mode}/${unit.number}/${lesson.number}`
+  if (done) return '/#progress'
+  if (!lesson) return `/#mastery/${unit.number}`
+  const practiceMode = state.read.includes(lesson.id) || lesson.id in state.scores
+  return practiceMode ? `/#practice/${unit.number}/${lesson.number}` : lessonUrl(unit.number, lesson.number)
 }
 
 function hero(state, units) {
@@ -35,7 +39,7 @@ function hero(state, units) {
   }
   return `<section class="hero">
     <div class="hero-text">
-      <a class="level" href="#progress"><b>${tier.code}</b>${tier.name} ${icon('right', 15)}</a>
+      <a class="level" href="/#progress"><b>${tier.code}</b>${tier.name} ${icon('right', 15)}</a>
       <h1>${title}</h1>
       <p>${desc}</p>
       <div class="hero-actions">
@@ -52,14 +56,14 @@ function lessonRow(state, unit, c, active, saved = false) {
   const tried = c.id in state.scores
   const status = pass ? `Passed · ${state.scores[c.id]}/${c.quiz.length}` : tried ? 'Retry practice' : read ? 'Read · Practice ready' : ''
   return `<div class="lesson-row ${active ? 'current' : ''} ${pass ? 'passed' : ''}">
-    <a href="#lesson/${unit.number}/${c.number}" ${active ? 'aria-current="step"' : ''}>
+    <a href="${lessonUrl(unit.number, c.number)}" ${active ? 'aria-current="step"' : ''}>
       <span class="node">${pass ? icon('check', 18) : active ? icon('play', 16) : saved ? icon('book', 17) : pad(c.number)}</span>
       <span class="lesson-info">
         <strong>${inline(c.title)}</strong>
         <span class="meta">
-          ${saved ? `Unit ${unit.number}<i></i>` : ''}
-          ${icon('clock', 14)} ${c.readMinutes} min<i></i>${c.xpReward} XP
-          ${status ? `<i></i><b>${status}</b>` : ''}
+          ${saved ? `Unit ${unit.number}<i class="dot" aria-hidden="true"></i>` : ''}
+          ${icon('clock', 14)} ${c.readMinutes} min<i class="dot" aria-hidden="true"></i>Up to ${maxLessonXp(c)} XP
+          ${status ? `<i class="dot" aria-hidden="true"></i><b>${status}</b>` : ''}
         </span>
       </span>
     </a>${bookmark(state, c)}
@@ -85,12 +89,12 @@ function unitPanel(state, unit, next, open) {
     <div class="steps">
       ${unit.chapters.map(c => lessonRow(state, unit, c, next.lesson === c)).join('')}
       <div class="lesson-row mastery ${pass ? 'passed' : ''} ${ready && active ? 'current' : ''}">
-        <a href="#mastery/${unit.number}">
+        <a href="/#mastery/${unit.number}">
           <span class="node">${icon('trophy', 18)}</span>
           <span class="lesson-info">
             <strong>Unit mastery check</strong>
-            <span class="meta">${check.questions.length} questions<i></i>${Math.round(check.passThreshold * 100)}% to pass
-              ${check.id in state.scores ? `<i></i><b>Best ${state.scores[check.id]}/${check.questions.length}</b>` : ''}
+            <span class="meta">${check.questions.length} questions<i class="dot" aria-hidden="true"></i>${Math.round(check.passThreshold * 100)}% to pass
+              ${check.id in state.scores ? `<i class="dot" aria-hidden="true"></i><b>Best ${state.scores[check.id]}/${check.questions.length}</b>` : ''}
             </span>
           </span>
           ${icon('right')}
@@ -104,7 +108,7 @@ export function learn(state, course, expanded) {
   const { modules: units, glossary } = course
   const next = nextStep(state, units)
   return `${hero(state, units)}
-    <a class="goal-strip" href="#progress">
+    <a class="goal-strip" href="/#progress">
       <img src="/art/target.svg" width="22" height="22" alt="">Daily goal
       ${meter(dailyXp(state), goal, 'Daily XP')} ${dailyXp(state)} / ${goal} XP
     </a>
@@ -112,7 +116,7 @@ export function learn(state, course, expanded) {
       <section class="path">
         <div class="row path-heading">
           <h2>Learning path</h2>
-          <span>${units.length} units <i></i> ${units.flatMap(u => u.chapters).length} lessons</span>
+          <span>${units.length} units <i class="dot" aria-hidden="true"></i> ${units.flatMap(u => u.chapters).length} lessons</span>
         </div>
         ${units.map(u => unitPanel(state, u, next, u === (expanded ?? next.unit))).join('')}
       </section>
@@ -121,8 +125,8 @@ export function learn(state, course, expanded) {
         <section class="panel quick">
           ${icon('cards', 58)}
           <h2>Flashcards</h2>
-          <p>Practice ${glossary.length} AI terms from your dictionary.</p>
-          <a href="#flashcards" class="text-btn">Practice now ${icon('arrow', 18)}</a>
+          <p>Practice ${glossary.length.toLocaleString('en-US')} AI terms from your dictionary.</p>
+          <a href="/#flashcards" class="text-btn">Practice now ${icon('arrow', 18)}</a>
         </section>
         <div class="offline" data-cache-status></div>
       </aside>
@@ -137,8 +141,21 @@ export function savedPage(state, units) {
       `<div class="panel empty"><span class="badge">${icon('saved', 30)}</span>
         <h2>Your reading list is empty</h2>
         <p>Tap the bookmark beside any lesson to save it here.</p>
-        <a class="primary" href="#learn">Explore lessons ${icon('arrow')}</a></div>`}
+        <a class="primary" href="/">Explore lessons ${icon('arrow')}</a></div>`}
   </section>`
+}
+
+export function notFoundPage(kind = 'page') {
+  const heading = kind === 'lesson' ? 'Lesson not found' : kind === 'mastery' ? 'Unit mastery check not found' : 'That page doesn’t exist'
+  const detail = kind === 'lesson' || kind === 'mastery'
+    ? 'That link doesn’t match a lesson in the current course.'
+    : 'Check the address or head back to the learning path.'
+  return `<div class="empty">
+    <p class="eyebrow">Not found</p>
+    <h1>${heading}</h1>
+    <p>${detail}</p>
+    <a class="primary" href="/">Back to learning path ${icon('arrow')}</a>
+  </div>`
 }
 
 export function reader(state, course, unit, chapter, origin) {
@@ -151,11 +168,11 @@ export function reader(state, course, unit, chapter, origin) {
   const last = next?.moduleId !== unit.id
   const check = last && !mastered(state, unit)
   const labels = { tip: 'Tip', example: 'Example', warning: 'Watch out', myth: 'Myth buster' }
-  const link = c => `#lesson/${course.modules.find(u => u.id === c.moduleId).number}/${c.number}`
+  const link = c => lessonUrl(course.modules.find(u => u.id === c.moduleId).number, c.number)
   return `<article class="narrow reader">
     <div class="reader-bar row">
-      <a class="text-btn" href="${origin === 'saved' ? '#saved' : `#learn/${unit.number}`}">${icon('back')} ${origin === 'saved' ? 'Saved lessons' : 'Learning path'}</a>
-      <div><button class="icon-btn type-btn" data-action="settings" aria-label="Reading settings">Aa</button>
+      <a class="text-btn" href="${origin === 'saved' ? '/#saved' : `/#learn/${unit.number}`}">${icon('back')} ${origin === 'saved' ? 'Saved lessons' : 'Learning path'}</a>
+      <div><button class="icon-btn type-btn" data-action="settings" aria-label="Aa, reading settings">Aa</button>
         ${bookmark(state, chapter)}</div>
       <progress max="1" value="0" aria-label="Reading progress"></progress>
     </div>
@@ -166,14 +183,14 @@ export function reader(state, course, unit, chapter, origin) {
       ${visual(chapter.visual)}
       <aside class="callout analogy">
         <div class="eyebrow">${icon('bulb', 18)} Everyday analogy</div>
-        <h3>${inline(chapter.analogy.title)}</h3>${blocks(chapter.analogy.body)}
+        <p class="callout-title">${inline(chapter.analogy.title)}</p>${blocks(chapter.analogy.body)}
       </aside>
       ${chapter.sections.map(section => {
         const note = section.callout
         return `<h2>${inline(section.heading)}</h2>${blocks(section.body)}
           ${visual(section.visual)}
           ${note ? `<aside class="callout ${note.type}">
-            <div class="eyebrow">${labels[note.type]}</div><h3>${inline(note.title)}</h3>${blocks(note.body)}</aside>` : ''}`
+            <div class="eyebrow">${labels[note.type]}</div><p class="callout-title">${inline(note.title)}</p>${blocks(note.body)}</aside>` : ''}`
       }).join('')}
       <h2>Key takeaways</h2>
       <ul>${chapter.keyTakeaways.map(t => `<li>${inline(t)}</li>`).join('')}</ul>
@@ -184,14 +201,14 @@ export function reader(state, course, unit, chapter, origin) {
       <h2>Check your understanding</h2>
       <p>Get ${required(chapter)} of ${chapter.quiz.length} right to pass.${best !== undefined ? ` Your best is ${best}/${chapter.quiz.length}.` : ''}</p>
       <div class="actions">
-        <a class="primary" href="#practice/${unit.number}/${chapter.number}">${best === undefined ? 'Start practice' : 'Practice again'} ${icon('arrow')}</a>
-        ${read ? `<span class="text-btn">${icon('check')} Read</span>` :
+        <a class="primary" href="/#practice/${unit.number}/${chapter.number}">${best === undefined ? 'Start practice' : 'Practice again'} ${icon('arrow')}</a>
+        ${read ? `<span class="status-badge">${icon('check')} Read</span>` :
           `<button class="outline" data-action="read">Mark as read · +10 XP</button>`}
       </div>
     </div>
     <div class="row siblings">
       ${index ? `<a class="text-btn" href="${link(chapters[index - 1])}">${icon('back')} Previous</a>` : '<span></span>'}
-      <a class="text-btn" href="${check ? `#mastery/${unit.number}` : next ? link(next) : '#progress'}">
+      <a class="text-btn" href="${check ? `/#mastery/${unit.number}` : next ? link(next) : '/#progress'}">
         ${check ? 'Unit mastery check' : next ? 'Next lesson' : 'Progress'} ${icon('arrow')}</a>
     </div>
   </article>`
