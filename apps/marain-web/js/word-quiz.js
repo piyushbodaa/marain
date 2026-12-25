@@ -128,6 +128,31 @@ function saveHistory(mode, seen) {
   try { window.localStorage.setItem(key, JSON.stringify(seen)) } catch { /* In-memory fallback. */ }
 }
 
+export function exportQuizHistory() {
+  const read = mode => {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(historyKeys[mode]))
+      if (Array.isArray(saved)) return saved
+    } catch { /* In-memory fallback. */ }
+    return [...(memory[mode] ?? [])]
+  }
+  return { all: read('all'), starter: read('starter') }
+}
+
+export function restoreQuizHistory(history = {}) {
+  for (const mode of ['all', 'starter']) {
+    const list = Array.isArray(history[mode]) ? [...new Set(history[mode])] : []
+    saveHistory(mode, list)
+  }
+}
+
+export function clearQuizHistory() {
+  for (const mode of ['all', 'starter']) {
+    memory[mode] = []
+    try { window.localStorage.removeItem(historyKeys[mode]) } catch { /* Storage unavailable. */ }
+  }
+}
+
 function nextRound(byId, mode, deferSave) {
   const key = historyKeys[mode] ?? historyKeys.all
   let seen = memory[mode] ?? []

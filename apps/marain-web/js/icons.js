@@ -37,6 +37,11 @@ const paths = {
   expand: '<path d="m8 7 4-4 4 4M8 17l4 4 4-4M4 12h16"/>',
   info: '<circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.6"/>',
   cloud: '<path d="M7 18a5 5 0 0 1-.6-10 6 6 0 0 1 11.5 2 4 4 0 1 1 0 8"/><path d="m8.8 15.6 2.4 2.4 4.8-5"/>',
+  compass: '<circle cx="12" cy="12" r="9.5"/><path d="m16.2 7.8-2.2 6.2-6.2 2.2 2.2-6.2z"/>',
+  external: '<path d="M14 5h5v5M10 14 19 5M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4"/>',
+  upload: '<path d="M12 15V3m-5 5 5-5 5 5M4 16v4h16v-4"/>',
+  trash: '<path d="M4 7h16m-10 4v6m4-6v6M6 7l1 13a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-13M9 7V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3"/>',
+  refresh: '<path d="M21 12a9 9 0 0 1-15.5 6.3L3 16m0 5v-5h5M3 12a9 9 0 0 1 15.5-6.3L21 8m0-5v5h-5"/>',
 }
 
 export function icon(name, size = 20) {

@@ -107,7 +107,8 @@ test('pre-rendered lessons, clean dictionary URL, sitemap, 404, privacy, and WOF
   assert.ok(file('dictionary.html').includes('rel="canonical" href="https://marain.fun/dictionary"'))
   assert.doesNotMatch(file('dictionary.html'), /preload" href="\/art\/workspace\.webp"/)
   assert.ok(file('sitemap.xml').includes('<loc>https://marain.fun/dictionary</loc>'))
-  assert.equal(file('sitemap.xml').match(/<loc>/g).length, 31)
+  assert.ok(file('sitemap.xml').includes('<loc>https://marain.fun/resources</loc>'))
+  assert.equal(file('sitemap.xml').match(/<loc>/g).length, 32)
   assert.ok(file('sw.js').includes('"/dictionary"'))
   assert.ok(dictionary(blank(), glossary, view, true).includes('href="/dictionary"'))
 

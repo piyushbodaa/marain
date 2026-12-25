@@ -1,11 +1,13 @@
-import { commitRound, quizView, wordQuiz } from './word-quiz.js'
-import { blank, completeLab, finish, mark, today } from './engine.js'
+import { clearQuizHistory, commitRound, exportQuizHistory, quizView, restoreQuizHistory, wordQuiz } from './word-quiz.js'
+import { blank, completeLab, dailyGoal, dailyGoals, dailyXp, finish, mark, today } from './engine.js'
 import { icon } from './icons.js'
-import { esc, header, inline, settings, story } from './ui.js'
+import { esc, header, inline, story } from './ui.js'
 import { destination, learn, lessonUrl, notFoundPage, reader, savedPage } from './learn.js'
 import { newCheck, practice } from './practice.js'
 import { browse, deck, definition, dictionary, flashcard, termBody } from './dictionary.js'
 import { progress } from './progress.js'
+import { resourceList, resourcesPage } from './resources.js'
+import { buildBackup, parseBackup, readingDialog, resetProgressState, sanitizeState, settingsPage } from './settings.js'
 import { bindWorkshop, downloadProject } from './labs/index.js'
 import { siteDefaults } from './labs/website.js'
 import { setupVisuals } from './visual.js'
@@ -16,9 +18,12 @@ const dialog = $('dialog')
 const storageKey = 'marain.progress.v1'
 let quiz, course, units, terms, termsById, state, page, unit, chapter, attempt
 let origin, slide = 0, notification, searchTimer, cached = false, notFoundKind = 'page'
+let swRegistration = null
 let day = today()
 let initialRoute = true
 const book = { query: '', category: 'all', index: 0, flipped: false, quizMode: 'starter' }
+const resView = { query: '', category: 'all' }
+const settingsUi = { confirmReset: false, backupMessage: '', backupError: false }
 
 function systemTheme() {
   return window.matchMedia?.('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
@@ -29,34 +34,14 @@ function storageWarning() {
 }
 
 function restore() {
-  const fresh = blank()
-  fresh.theme = systemTheme()
   try {
-    const data = JSON.parse(localStorage.getItem(storageKey))
-    if (!data) return fresh
-    const chapters = units.flatMap(u => u.chapters)
-    fresh.site = siteDefaults(data.site ?? {})
-    for (const field of ['read', 'labs', 'saved', 'phrases']) {
-      const allowed = field === 'phrases' ? terms : chapters
-      fresh[field] = allowed.filter(item => data[field]?.includes(item.id)).map(t => t.id)
-    }
-    for (const field of ['xp', 'bestDay', 'streak', 'longest', 'answered', 'correct', 'combo', 'lastDay']) {
-      const value = data[field]
-      if (Number.isSafeInteger(value) && (field === 'lastDay' || value >= 0)) fresh[field] = value
-    }
-    if (fresh.correct > fresh.answered) fresh.correct = fresh.answered
-    for (const field of ['activity', 'scores']) {
-      for (const [key, value] of Object.entries(data[field] ?? {})) {
-        if (Number.isSafeInteger(value) && value >= 0) fresh[field][key] = value
-      }
-    }
-    if (['light', 'sepia', 'dark'].includes(data.theme)) fresh.theme = data.theme
-    if (['small', 'medium', 'large'].includes(data.size)) fresh.size = data.size
-    if (typeof data.lastLesson === 'string' && chapters.some(c => c.id === data.lastLesson)) {
-      fresh.lastLesson = data.lastLesson
-    }
-  } catch { storageWarning() }
-  return fresh
+    const raw = localStorage.getItem(storageKey)
+    if (!raw) return blank()
+    return sanitizeState(JSON.parse(raw), units, terms)
+  } catch {
+    storageWarning()
+    return blank()
+  }
 }
 
 function save() {
@@ -70,7 +55,7 @@ function notify(text) {
   toast.textContent = text
   toast.hidden = false
   clearTimeout(notification)
-  notification = setTimeout(() => { toast.hidden = true }, 2100)
+  notification = setTimeout(() => { toast.hidden = true }, 2400)
 }
 
 function showUpdateBanner(waiting) {
@@ -85,8 +70,11 @@ function showUpdateBanner(waiting) {
 }
 
 function preferences() {
-  document.documentElement.dataset.theme = state.theme
+  const resolved = state.theme === 'system' ? systemTheme() : state.theme
+  document.documentElement.dataset.theme = resolved
   document.documentElement.dataset.size = state.size
+  if (state.motion === 'reduced') document.documentElement.dataset.motion = 'reduced'
+  else delete document.documentElement.dataset.motion
   const meta = $('meta[name="theme-color"]')
   if (meta) meta.content = getComputedStyle(document.body).backgroundColor
 }
@@ -97,8 +85,49 @@ function cacheStatus() {
   }
 }
 
+function formatBytes(bytes) {
+  if (!Number.isFinite(bytes) || bytes <= 0) return ''
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+async function refreshStorageInfo() {
+  const target = $('#storage-details')
+  if (!target) return
+  const parts = []
+  if ('caches' in window) {
+    try {
+      const hasMedia = await caches.has('marain-media-v1')
+      if (hasMedia) {
+        const mediaCache = await caches.open('marain-media-v1')
+        const items = await mediaCache.keys()
+        if (items.length) parts.push(`${items.length} lesson media ${items.length === 1 ? 'file' : 'files'} cached for offline playback`)
+        else parts.push('No extra lesson media cached yet')
+      } else {
+        parts.push('No extra lesson media cached yet')
+      }
+    } catch { /* Ignore cache access issues */ }
+  }
+  if (navigator.storage?.estimate) {
+    try {
+      const { usage } = await navigator.storage.estimate()
+      const formatted = formatBytes(usage)
+      if (formatted) parts.push(`about ${formatted} used in this browser`)
+    } catch { /* Ignore storage estimate failures */ }
+  }
+  const suffix = 'Clearing site data in your browser erases both offline files and saved progress.'
+  const current = $('#storage-details')
+  if (current) {
+    current.textContent = parts.length ? `${parts.join(' · ')}. ${suffix}` : suffix
+  }
+}
+
 function updateHeader() {
-  const active = page === 'flashcards' ? 'dictionary' : ['dictionary', 'saved', 'progress'].includes(page) ? page : 'learn'
+  const active = page === 'flashcards'
+    ? 'dictionary'
+    : ['dictionary', 'saved', 'progress', 'resources', 'settings'].includes(page)
+      ? page
+      : 'learn'
   $('header').innerHTML = header(state, active)
 }
 
@@ -117,6 +146,8 @@ function syncHeadMeta() {
   let title = 'Marain — Learn the language of AI'
   if (page === 'dictionary') title = 'AI dictionary — Marain'
   else if (page === 'flashcards') title = 'Flashcards — Marain'
+  else if (page === 'resources') title = 'AI resources — Marain'
+  else if (page === 'settings') title = 'Settings — Marain'
   else if (page === 'saved') title = 'Saved lessons — Marain'
   else if (page === 'progress') title = 'Progress — Marain'
   else if (page === 'notfound') title = 'Page Not Found — Marain'
@@ -134,9 +165,13 @@ function syncHeadMeta() {
 
   const canonicalUrl = page === 'dictionary'
     ? 'https://marain.fun/dictionary'
-    : page === 'lesson' && unit && chapter
-      ? `https://marain.fun${lessonUrl(unit.number, chapter.number)}`
-      : 'https://marain.fun/'
+    : page === 'resources'
+      ? 'https://marain.fun/resources'
+      : page === 'settings'
+        ? 'https://marain.fun/settings'
+        : page === 'lesson' && unit && chapter
+          ? `https://marain.fun${lessonUrl(unit.number, chapter.number)}`
+          : 'https://marain.fun/'
   const canonical = $('link[rel="canonical"]')
   if (canonical) canonical.href = canonicalUrl
   const ogUrl = $('meta[property="og:url"]')
@@ -153,6 +188,14 @@ function hydrateTermCard(details) {
   details.dataset.hydrated = '1'
 }
 
+function scrollActiveCategory() {
+  const active = $('.categories [aria-pressed=true]')
+  const tabs = $('.categories')
+  if (active && tabs) {
+    tabs.scrollLeft = active.getBoundingClientRect().left - tabs.getBoundingClientRect().left - tabs.clientWidth / 3
+  }
+}
+
 function render() {
   updateHeader()
   switch (page) {
@@ -161,13 +204,18 @@ function render() {
     case 'flashcards': {
       if (page === 'dictionary') quiz ??= createWordQuiz(book.quizMode)
       main.innerHTML = dictionary(state, terms, book, page === 'flashcards', quiz, { lazy: true })
-      const active = $('.categories [aria-pressed=true]')
-      const tabs = $('.categories')
-      if (active && tabs) {
-        tabs.scrollLeft = active.getBoundingClientRect().left - tabs.getBoundingClientRect().left - tabs.clientWidth / 3
-      }
+      scrollActiveCategory()
       break
     }
+    case 'resources':
+      main.innerHTML = resourcesPage(resView, units)
+      scrollActiveCategory()
+      break
+    case 'settings':
+      main.innerHTML = settingsPage(state, course, settingsUi)
+      if (settingsUi.backupError) $('#backup-status')?.classList.add('error')
+      refreshStorageInfo()
+      break
     case 'progress': main.innerHTML = progress(state, course); break
     case 'lesson':
       main.innerHTML = reader(state, course, unit, chapter, origin)
@@ -196,8 +244,12 @@ function route() {
 
   const [target, uRaw, cRaw] = location.hash.slice(1).split('/')
   const dictionaryPath = location.pathname === '/dictionary'
+  const resourcesPath = location.pathname === '/resources'
+  const settingsPath = location.pathname === '/settings'
   const learnMatch = location.pathname.match(/^\/learn\/([^/]+)\/([^/]+)$/)
   const legacyDict = target === 'dictionary' || target === 'phrasebook'
+  const legacyResources = target === 'resources'
+  const legacySettings = target === 'settings'
 
   let u = uRaw
   let c = cRaw
@@ -205,12 +257,14 @@ function route() {
     const url = new URL('/dictionary', location.origin)
     if (u) url.searchParams.set('term', u)
     history.replaceState(null, '', url)
+  } else if (legacyResources) {
+    history.replaceState(null, '', '/resources')
+  } else if (legacySettings) {
+    history.replaceState(null, '', '/settings')
   } else if (target === 'lesson' && u && c) {
     // Normalize legacy #lesson/u/c bookmarks to clean crawlable /learn/u/c paths.
     history.replaceState(null, '', lessonUrl(u, c))
-  } else if (dictionaryPath && target) {
-    history.replaceState(null, '', '/' + location.hash)
-  } else if (learnMatch && target) {
+  } else if ((dictionaryPath || resourcesPath || settingsPath || learnMatch) && target) {
     history.replaceState(null, '', '/' + location.hash)
   }
 
@@ -220,7 +274,10 @@ function route() {
     c = effectiveLearn[2]
   }
 
-  const validHashPages = new Set(['', 'learn', 'lesson', 'practice', 'mastery', 'saved', 'progress', 'flashcards', 'dictionary', 'phrasebook'])
+  const validHashPages = new Set([
+    '', 'learn', 'lesson', 'practice', 'mastery', 'saved', 'progress',
+    'flashcards', 'dictionary', 'phrasebook', 'resources', 'settings',
+  ])
   if ((effectiveLearn && !target) || target === 'lesson') {
     if (page !== 'lesson') origin = page
   }
@@ -230,6 +287,10 @@ function route() {
 
   if (legacyDict || (dictionaryPath && !target)) {
     page = 'dictionary'
+  } else if (legacyResources || (resourcesPath && !target)) {
+    page = 'resources'
+  } else if (legacySettings || (settingsPath && !target)) {
+    page = 'settings'
   } else if (effectiveLearn && !target) {
     page = chapter ? 'lesson' : 'notfound'
     notFoundKind = 'lesson'
@@ -250,6 +311,11 @@ function route() {
     }
   }
 
+  if (page !== 'settings') {
+    settingsUi.confirmReset = false
+    settingsUi.backupMessage = ''
+    settingsUi.backupError = false
+  }
   if (page === 'mastery') chapter = undefined
   if (page === 'lesson') {
     state.lastLesson = chapter.id
@@ -309,19 +375,33 @@ function updateMasteredSubtitle() {
   }
 }
 
+function downloadJson(name, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8' }))
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = name
+  anchor.click()
+  setTimeout(() => URL.revokeObjectURL(url), 30_000)
+}
+
 function onClick(event) {
   const link = event.target.closest('a')
   if (link) {
     if (link.href === location.href) window.scrollTo(0, 0)
     const isSpaNav = !event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey &&
       !event.shiftKey && !event.altKey && link.origin === location.origin && !link.target &&
-      (link.pathname === '/' || link.pathname === '/dictionary' || /^\/learn\/\d+\/\d+$/.test(link.pathname))
+      (link.pathname === '/' || link.pathname === '/dictionary' || link.pathname === '/resources' ||
+        link.pathname === '/settings' || /^\/learn\/\d+\/\d+$/.test(link.pathname))
     if (isSpaNav) {
       event.preventDefault()
-      // Reset category filter when entering Dictionary from top nav, preserve only via explicit keep-filter link.
+      // Reset category filter when entering Dictionary or Resources from top nav unless explicit keep-filter link.
       if (link.pathname === '/dictionary' && !link.hasAttribute('data-keep-filter')) {
         book.category = 'all'
         book.query = ''
+      }
+      if (link.pathname === '/resources' && !link.hasAttribute('data-keep-filter')) {
+        resView.category = 'all'
+        resView.query = ''
       }
       if (link.href !== location.href) history.pushState(null, '', link.href)
       route()
@@ -345,7 +425,7 @@ function onClick(event) {
 
   const button = event.target.closest('button')
   if (!button) return
-  const { save: id, pref, action, term, option, topic, quizMode } = button.dataset
+  const { save: id, pref, togglePref, action, term, option, topic, resourceTopic, quizMode } = button.dataset
   if (button.dataset.letter) {
     const heading = document.getElementById('letter-' + button.dataset.letter)
     if (heading) {
@@ -353,9 +433,11 @@ function onClick(event) {
       heading.focus({ preventScroll: true })
     }
   } else if (quizMode) {
-    quiz = createWordQuiz(quizMode)
+    state.quizMode = quizMode === 'all' ? 'all' : 'starter'
+    save()
+    quiz = createWordQuiz(state.quizMode)
     $('#word-quiz').innerHTML = quizView(quiz)
-    $(`[data-quiz-mode="${quizMode}"]`)?.focus({ preventScroll: true })
+    $(`[data-quiz-mode="${state.quizMode}"]`)?.focus({ preventScroll: true })
   } else if (button.dataset.answer !== undefined && quiz?.choice === null) {
     commitRound(quiz)
     const question = quiz.questions[quiz.index]
@@ -379,12 +461,43 @@ function onClick(event) {
       const lessonTitle = button.dataset.title ?? button.getAttribute('aria-label').split(' · ').slice(1).join(' · ')
       button.setAttribute('aria-label', `${button.title} · ${lessonTitle}`)
     }
+  } else if (togglePref) {
+    let checked = false
+    if (togglePref === 'motion') {
+      state.motion = state.motion === 'reduced' ? 'system' : 'reduced'
+      checked = state.motion === 'reduced'
+    } else if (togglePref === 'autoNotes') {
+      state.autoNotes = !state.autoNotes
+      checked = state.autoNotes
+      const guide = $('.guide')
+      if (guide) guide.open = checked
+    }
+    save()
+    preferences()
+    for (const node of document.querySelectorAll(`[data-toggle-pref="${togglePref}"]`)) {
+      node.setAttribute('aria-checked', String(checked))
+    }
   } else if (pref) {
-    state[pref] = button.value
+    if (pref === 'goal') {
+      const nextGoal = Number(button.value)
+      if (!dailyGoals.includes(nextGoal)) return
+      state.goal = nextGoal
+    } else if (pref === 'quizMode') {
+      state.quizMode = button.value === 'all' ? 'all' : 'starter'
+      book.quizMode = state.quizMode
+      quiz = null
+    } else {
+      state[pref] = button.value
+    }
     save()
     preferences()
     for (const node of document.querySelectorAll(`[data-pref="${pref}"]`)) {
-      node.setAttribute('aria-pressed', String(node.value === button.value))
+      node.setAttribute('aria-pressed', String(node.value === String(state[pref])))
+    }
+    if (pref === 'goal') {
+      const hint = $('.settings-page .field-hint strong')
+      if (hint) hint.textContent = `${dailyXp(state)} / ${dailyGoal(state)} XP`
+      notify(`Daily goal set to ${dailyGoal(state)} XP`)
     }
     readingProgress()
   } else if (term) {
@@ -399,6 +512,11 @@ function onClick(event) {
     book.flipped = false
     render()
     $(`[data-topic="${book.category}"]`)?.focus({ preventScroll: true })
+  } else if (resourceTopic || action === 'clear-resources') {
+    resView.category = resourceTopic ?? 'all'
+    if (!resourceTopic) resView.query = ''
+    render()
+    $(`[data-resource-topic="${resView.category}"]`)?.focus({ preventScroll: true })
   } else if (option !== undefined && !attempt.checked) {
     attempt.choice = Number(option)
     document.querySelectorAll('[data-option]').forEach(el => el.setAttribute('aria-pressed', String(el === button)))
@@ -413,7 +531,7 @@ function onClick(event) {
       break
     }
     case 'top':
-      window.scrollTo({ top: 0, behavior: 'smooth' })
+      window.scrollTo({ top: 0, behavior: state.motion === 'reduced' ? 'auto' : 'smooth' })
       $('#words')?.focus({ preventScroll: true })
       break
     case 'word-quiz':
@@ -429,8 +547,85 @@ function onClick(event) {
       $('#word-quiz')?.scrollIntoView({ block: 'nearest' })
       break
     case 'dismiss': dialog.close(); break
-    case 'settings': modal(settings(state)); break
+    case 'reading-settings': modal(readingDialog(state)); break
     case 'download-project': downloadProject(state, button.value); break
+    case 'export-backup': {
+      const date = new Date().toISOString().slice(0, 10)
+      downloadJson(`marain-backup-${date}.json`, buildBackup(state, exportQuizHistory()))
+      settingsUi.backupError = false
+      settingsUi.backupMessage = `Backup exported as marain-backup-${date}.json.`
+      render()
+      notify('Progress backup downloaded')
+      break
+    }
+    case 'import-backup':
+      $('#import-backup')?.click()
+      break
+    case 'reset-site':
+      state.site = siteDefaults({})
+      save()
+      render()
+      notify('Café design reset to Juniper Café')
+      break
+    case 'check-update':
+      if (!swRegistration) {
+        notify('Offline updates are unavailable in this browser')
+        break
+      }
+      swRegistration.update()
+        .then(() => {
+          if (swRegistration.waiting) showUpdateBanner(swRegistration.waiting)
+          else notify('Marain is up to date')
+        })
+        .catch(() => notify('Couldn’t check for updates while offline'))
+      break
+    case 'clear-media':
+      if (!('caches' in window)) {
+        notify('Offline cache storage is unavailable')
+        break
+      }
+      caches.delete('marain-media-v1')
+        .then(() => {
+          refreshStorageInfo()
+          notify('Cached lesson media cleared')
+        })
+        .catch(() => notify('Couldn’t clear cached media'))
+      break
+    case 'clear-saved':
+      if (!state.saved.length) break
+      state.saved = []
+      save()
+      render()
+      notify('Saved lessons cleared')
+      break
+    case 'reset-quiz-history':
+      clearQuizHistory()
+      quiz = null
+      notify('Dictionary quiz history reset')
+      break
+    case 'prompt-reset':
+      settingsUi.confirmReset = true
+      render()
+      $('[data-action="cancel-reset"]')?.focus({ preventScroll: true })
+      $('.confirm-box')?.scrollIntoView({ block: 'nearest' })
+      break
+    case 'cancel-reset':
+      settingsUi.confirmReset = false
+      render()
+      $('[data-action="prompt-reset"]')?.focus({ preventScroll: true })
+      break
+    case 'confirm-reset':
+      state = resetProgressState(state)
+      clearQuizHistory()
+      quiz = null
+      settingsUi.confirmReset = false
+      settingsUi.backupError = false
+      settingsUi.backupMessage = 'All learning progress in this browser has been reset.'
+      save()
+      preferences()
+      render()
+      notify('Learning progress reset')
+      break
     case 'story': slide = 0; modal(story(slide)); break
     case 'story-next': slide = Math.min(2, slide + 1); modal(story(slide)); break
     case 'story-back': slide = Math.max(0, slide - 1); modal(story(slide)); break
@@ -498,9 +693,43 @@ async function init() {
   terms = course.glossary
   termsById = new Map(terms.map(t => [t.id, t]))
   state = restore()
+  book.quizMode = state.quizMode
   preferences()
   setupVisuals()
+  window.matchMedia?.('(prefers-color-scheme: dark)').addEventListener?.('change', () => {
+    if (state.theme === 'system') preferences()
+  })
   document.addEventListener('click', onClick)
+  document.addEventListener('change', async e => {
+    if (e.target?.id !== 'import-backup') return
+    const file = e.target.files?.[0]
+    if (!file) return
+    try {
+      const text = await file.text()
+      const parsed = parseBackup(text, units, terms)
+      if (!parsed.ok) {
+        settingsUi.backupError = true
+        settingsUi.backupMessage = parsed.error
+        render()
+        return
+      }
+      state = parsed.state
+      book.quizMode = state.quizMode
+      restoreQuizHistory(parsed.dictionaryQuiz)
+      quiz = null
+      settingsUi.confirmReset = false
+      settingsUi.backupError = false
+      settingsUi.backupMessage = `Backup restored (${state.xp.toLocaleString('en-US')} XP · ${state.labs.length} activities · ${state.phrases.length.toLocaleString('en-US')} mastered terms).`
+      save()
+      preferences()
+      render()
+      notify('Backup restored')
+    } catch {
+      settingsUi.backupError = true
+      settingsUi.backupMessage = 'Couldn’t read that file. Choose a JSON backup exported from Marain.'
+      render()
+    }
+  })
   document.addEventListener('toggle', e => {
     if (e.target instanceof HTMLDetailsElement && e.target.classList.contains('term') && e.target.open) {
       hydrateTermCard(e.target)
@@ -514,13 +743,21 @@ async function init() {
   })
   document.addEventListener('input', e => {
     if (e.target.type !== 'search') return
+    const kind = e.target.dataset.search ?? 'dictionary'
     const value = e.target.value
     clearTimeout(searchTimer)
     searchTimer = setTimeout(() => {
-      if (book.query === value) return
-      book.query = value
-      const container = $('#terms')
-      if (container) container.innerHTML = browse(state, terms, book, { lazy: true })
+      if (kind === 'resources') {
+        if (resView.query === value) return
+        resView.query = value
+        const container = $('#resource-list')
+        if (container) container.innerHTML = resourceList(resView, units)
+      } else {
+        if (book.query === value) return
+        book.query = value
+        const container = $('#terms')
+        if (container) container.innerHTML = browse(state, terms, book, { lazy: true })
+      }
     }, 120)
   })
   window.addEventListener('popstate', route)
@@ -529,20 +766,21 @@ async function init() {
   window.addEventListener('storage', e => {
     if (e.key === storageKey || e.key === null) {
       state = restore()
+      book.quizMode = state.quizMode
       preferences()
       updateHeader()
       updateMasteredSubtitle()
       const activeEl = document.activeElement
       const typing = activeEl instanceof HTMLInputElement || activeEl instanceof HTMLTextAreaElement
       const playing = [...document.querySelectorAll('video')].some(v => !v.paused && !v.ended)
-      if (!typing && !playing && ['learn', 'progress', 'saved'].includes(page)) render()
+      if (!typing && !playing && ['learn', 'progress', 'saved', 'settings'].includes(page)) render()
     }
   })
   setInterval(() => {
     if (day === today()) return
     day = today()
     updateHeader()
-    if (page === 'progress' || page === 'learn') render()
+    if (page === 'progress' || page === 'learn' || page === 'settings') render()
   }, 30000)
   route()
   if ('serviceWorker' in navigator) {
@@ -554,6 +792,7 @@ async function init() {
     })
     navigator.serviceWorker.register('/sw.js')
       .then(reg => {
+        swRegistration = reg
         if (reg.waiting && navigator.serviceWorker.controller) showUpdateBanner(reg.waiting)
         reg.addEventListener('updatefound', () => {
           const next = reg.installing

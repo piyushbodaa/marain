@@ -81,8 +81,9 @@ export function progress(state, { modules: units, glossary }) {
       <section class="panel prefs">
         <h2>Reading preferences</h2>
         ${appearance(state)}
-        <button class="link-row" data-action="story">${icon('playCircle')} Replay introduction ${icon('right')}</button>
-        <a class="link-row" href="/privacy">${icon('info')} Privacy policy ${icon('right')}</a>
+        <a class="link-row" href="/settings">${icon('settings', 19)} All settings, goals &amp; backups ${icon('right', 18)}</a>
+        <button class="link-row" data-action="story">${icon('playCircle', 19)} Replay introduction ${icon('right', 18)}</button>
+        <a class="link-row" href="/privacy">${icon('info', 19)} Privacy policy ${icon('right', 18)}</a>
       </section>
     </aside>
   </div>`

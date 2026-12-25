@@ -1,6 +1,8 @@
 import { vocabulary } from './vocabulary.mjs'
 import { blank } from './js/engine.js'
 import { reader } from './js/learn.js'
+import { resourcesPage } from './js/resources.js'
+import { settingsPage } from './js/settings.js'
 import { esc } from './js/ui.js'
 import { createHash } from 'node:crypto'
 import { cpSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
@@ -45,7 +47,7 @@ function buildSubpage({ canonicalPath, title, description, mainHtml }) {
       `<main id="main-content" class="wrap" tabindex="-1">\n${mainHtml}\n    </main>`)
 }
 
-// Vercel cleanUrls serves this file directly at /dictionary, including on reload.
+// Vercel cleanUrls serves these files directly at /dictionary, /resources, and /settings, including on reload.
 const dictDescription = 'Browse 1,000 AI terms and definitions, test your vocabulary with five questions, and study with flashcards.'
 const dictionaryHtml = buildSubpage({
   canonicalPath: '/dictionary',
@@ -59,9 +61,28 @@ const dictionaryHtml = buildSubpage({
 })
 writeFileSync('dist/dictionary.html', dictionaryHtml)
 
+const emptyState = blank()
+
+const resourcesDescription = 'Curated free AI guides, videos, courses, and interactive playgrounds to pair with Marain’s hands-on lessons.'
+const resourcesHtml = buildSubpage({
+  canonicalPath: '/resources',
+  title: 'AI resources — Marain',
+  description: resourcesDescription,
+  mainHtml: resourcesPage({ category: 'all', query: '' }, modules),
+})
+writeFileSync('dist/resources.html', resourcesHtml)
+
+const settingsDescription = 'Customize reading theme, text size, daily XP goal, local backups, and offline storage in Marain.'
+const settingsHtml = buildSubpage({
+  canonicalPath: '/settings',
+  title: 'Settings — Marain',
+  description: settingsDescription,
+  mainHtml: settingsPage(emptyState, course),
+})
+writeFileSync('dist/settings.html', settingsHtml)
+
 // Pre-render all 28 lessons to clean crawlable paths (/learn/1/1 .. /learn/7/4).
 const lessonUrls = []
-const emptyState = blank()
 for (const unit of modules) {
   mkdirSync(`dist/learn/${unit.number}`, { recursive: true })
   for (const chapter of unit.chapters) {
@@ -77,8 +98,8 @@ for (const unit of modules) {
   }
 }
 
-// Generate sitemap.xml covering home, dictionary, privacy, and all 28 lessons.
-const sitemapUrls = ['/', '/dictionary', '/privacy', ...lessonUrls]
+// Generate sitemap.xml covering home, dictionary, resources, privacy, and all 28 lessons.
+const sitemapUrls = ['/', '/dictionary', '/resources', '/privacy', ...lessonUrls]
 const sitemap = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${
   sitemapUrls.map(path => `  <url>\n    <loc>https://marain.fun${path}</loc>\n  </url>`).join('\n')
 }\n</urlset>\n`

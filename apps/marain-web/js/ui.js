@@ -1,5 +1,5 @@
 import { icon } from './icons.js'
-import { dailyXp, goal, streak, today } from './engine.js'
+import { dailyGoal, dailyXp, streak, today } from './engine.js'
 
 export const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
   .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;')
@@ -34,8 +34,9 @@ export function header(state, page) {
   const nav = [
     ['learn', 'path', 'Learn'], ['dictionary', 'book', 'Dictionary'],
     ['saved', 'saved', 'Saved'], ['progress', 'progress', 'Progress'],
+    ['resources', 'compass', 'Resources'],
   ]
-  const hrefFor = route => route === 'learn' ? '/' : route === 'dictionary' ? '/dictionary' : '/#' + route
+  const hrefFor = route => route === 'learn' ? '/' : (route === 'dictionary' || route === 'resources') ? '/' + route : '/#' + route
   const s = streak(state)
   return `<div class="wrap head-inner">
     <a class="brand" href="/" aria-label="Marain home"><img src="/art/marain.svg" width="38" height="38" alt="">Marain</a>
@@ -47,7 +48,7 @@ export function header(state, page) {
         <span title="Day streak">${icon('fire', 23)}${s}<span class="sr-only"> ${s === 1 ? 'day' : 'days'} streak</span></span>
         <span title="Total practice XP">${icon('bolt', 22)}${state.xp} XP</span>
       </a>
-      <button class="icon-btn" data-action="settings" title="Settings" aria-label="Settings">${icon('settings', 23)}</button>
+      <a class="icon-btn settings-link" href="/settings" ${page === 'settings' ? 'aria-current="page"' : ''} title="Settings" aria-label="Settings">${icon('settings', 23)}</a>
     </div>
   </div>`
 }
@@ -56,12 +57,13 @@ export function daily(state) {
   const day = today()
   const monday = day - ((day + 3) % 7)
   const xp = dailyXp(state)
+  const target = dailyGoal(state)
   return `<section class="panel daily">
     <div class="row">
       <h2><img width="32" height="32" alt="" src="/art/target.svg">Daily goal</h2>
-      <span class="goal-xp"><b>${xp}</b> / ${goal} XP</span>
+      <span class="goal-xp"><b>${xp}</b> / ${target} XP</span>
     </div>
-    ${meter(xp, goal, 'Daily XP')}
+    ${meter(xp, target, 'Daily XP')}
     <div class="week" aria-label="Practice this week">
       ${['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map((weekday, i) => {
         const date = monday + i
@@ -77,22 +79,11 @@ export function daily(state) {
 
 export function appearance(state) {
   const options = (key, items) => `<div class="choices">${items.map(([value, label]) =>
-    `<button data-pref="${key}" value="${value}" aria-pressed="${state[key] === value}">${label}</button>`).join('')}</div>`
+    `<button type="button" data-pref="${key}" value="${value}" aria-pressed="${state[key] === value}">${label}</button>`).join('')}</div>`
   return `<fieldset><legend>Theme</legend>
-    ${options('theme', [['light','Light'],['sepia','Warm sepia'],['dark','Dark']])}</fieldset>
+    ${options('theme', [['system','System'],['light','Light'],['sepia','Warm sepia'],['dark','Dark']])}</fieldset>
     <fieldset><legend>Reading size</legend>
     ${options('size', [['small','Small'],['medium','Standard'],['large','Large']])}</fieldset>`
-}
-
-export function settings(state) {
-  return `<h2 id="dialog-title">Settings</h2>${appearance(state)}
-    <div class="local-note">
-      <strong data-cache-status>Local progress</strong>
-      <p>Activity progress, website designs, scores and bookmarks stay in this browser. Clearing site data erases them. Progress is separate from the open-source Android and desktop apps.</p>
-    </div>
-    <button class="link-row" data-action="story">${icon('playCircle')} How Marain works ${icon('right')}</button>
-    <a class="link-row" href="https://github.com/piyushbodaa/marain" target="_blank" rel="noopener noreferrer">${icon('smartphone')} Android &amp; desktop apps (GitHub) ${icon('right')}</a>
-    <a class="link-row" href="/privacy">${icon('info')} Privacy policy ${icon('right')}</a>`
 }
 
 export function story(i) {
