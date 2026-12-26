@@ -47,7 +47,7 @@ function buildSubpage({ canonicalPath, title, description, mainHtml }) {
       `<main id="main-content" class="wrap" tabindex="-1">\n${mainHtml}\n    </main>`)
 }
 
-// Vercel cleanUrls serves these files directly at /dictionary, /resources, and /settings, including on reload.
+// cleanUrls (firebase.json) serves these files directly at /dictionary, /resources and /settings, including on reload.
 const dictDescription = 'Browse 1,000 AI terms and definitions, test your vocabulary with five questions, and study with flashcards.'
 const dictionaryHtml = buildSubpage({
   canonicalPath: '/dictionary',
