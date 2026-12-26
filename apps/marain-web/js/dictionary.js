@@ -33,7 +33,7 @@ export function dictionary(state, terms, view, cards, quiz, { lazy = false } = {
     </div>
     ${cards ? `<div id="deck">${flashcard(state, terms, view)}</div>` :
       `<label class="search">${icon('search', 21)}
-        <input type="search" aria-label="Search dictionary" placeholder="Search terms and definitions" value="${esc(view.query)}"></label>
+        <input type="search" data-search="dictionary" aria-label="Search dictionary" placeholder="Search terms and definitions" value="${esc(view.query)}"></label>
         <div id="terms">${browse(state, terms, view, { lazy })}</div>`}
   </section>`
 }

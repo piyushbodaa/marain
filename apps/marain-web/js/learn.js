@@ -2,7 +2,7 @@ import { icon } from './icons.js'
 import { workshop } from './labs/index.js'
 import { visual } from './visual.js'
 import { blocks, bookmark, daily, esc, inline, meter, pad } from './ui.js'
-import { completed, dailyXp, goal, mastered, maxLessonXp, nextStep, passed, rank, required, unitCount } from './engine.js'
+import { completed, dailyGoal, dailyXp, mastered, maxLessonXp, nextStep, passed, rank, required, unitCount } from './engine.js'
 
 export function lessonUrl(unitNumber, chapterNumber) {
   return `/learn/${unitNumber}/${chapterNumber}`
@@ -109,10 +109,11 @@ function unitPanel(state, unit, next, open) {
 export function learn(state, course, expanded) {
   const { modules: units, glossary } = course
   const next = nextStep(state, units)
+  const target = dailyGoal(state)
   return `${hero(state, units)}
     <a class="goal-strip" href="/#progress">
       <img src="/art/target.svg" width="22" height="22" alt="">Daily goal
-      ${meter(dailyXp(state), goal, 'Daily XP')} ${dailyXp(state)} / ${goal} XP
+      ${meter(dailyXp(state), target, 'Daily XP')} ${dailyXp(state)} / ${target} XP
     </a>
     <div class="dashboard">
       <section class="path">
@@ -173,14 +174,14 @@ export function reader(state, course, unit, chapter, origin) {
   return `<article class="narrow reader">
     <div class="reader-bar row">
       <a class="text-btn" href="${origin === 'saved' ? '/#saved' : `/#learn/${unit.number}`}">${icon('back')} ${origin === 'saved' ? 'Saved lessons' : 'Learning path'}</a>
-      <div><button class="icon-btn type-btn" data-action="settings" aria-label="Aa, reading settings">Aa</button>
+      <div><button class="icon-btn type-btn" data-action="reading-settings" aria-label="Aa, reading settings">Aa</button>
         ${bookmark(state, chapter)}</div>
       <progress max="1" value="0" aria-label="Reading progress"></progress>
     </div>
     <div class="eyebrow">Unit ${pad(unit.number)} · Lesson ${chapter.number} · ${chapter.activity.minutes} min activity</div>
     <h1>${inline(chapter.activity.title)}</h1>
     ${workshop(state, unit, chapter)}
-    <details class="guide">
+    <details class="guide"${state.autoNotes ? ' open' : ''}>
       <summary>${icon('book', 22)}<span><small class="eyebrow">Lesson notes · ${chapter.readMinutes} min read</small>${inline(chapter.title)}</span>${icon('down')}</summary>
       <div class="prose">
         <p class="intro">${inline(chapter.summary)}</p>

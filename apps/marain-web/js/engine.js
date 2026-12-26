@@ -1,5 +1,7 @@
 // Mirrors Android's ProgressEngine. Lesson and unit scores are best correct counts.
 export const goal = 50
+export const dailyGoals = [25, 50, 75, 100]
+export const dailyGoal = state => dailyGoals.includes(state?.goal) ? state.goal : goal
 export const tiers = [
   ['A0', 'Newcomer', 0, 'Start exploring the language of AI.'],
   ['A1', 'First Contact', 1, 'Explain how AI predicts text and spot hallucinations.'],
@@ -19,7 +21,7 @@ export function blank() {
     read: [], labs: [], site: {}, saved: [], phrases: [], scores: {}, activity: {},
     xp: 0, correct: 0, answered: 0, combo: 0, bestDay: 0,
     streak: 0, longest: 0, lastDay: null, lastLesson: null,
-    theme: 'light', size: 'medium',
+    theme: 'system', size: 'medium', goal, motion: 'system', autoNotes: false, quizMode: 'starter',
   }
 }
 
@@ -127,9 +129,10 @@ export function nextStep(state, units) {
 
 export function milestones(state, units) {
   const count = unitCount(state, units)
+  const target = dailyGoal(state)
   return [
     ['book', 'First lesson mastered', 'Pass a lesson practice check', units.reduce((n, u) => n + completed(state, u), 0), 1],
-    ['target', 'Daily goal', 'Earn 50 XP in one day', state.bestDay, goal],
+    ['target', 'Daily goal', `Earn ${target} XP in one day`, state.bestDay, target],
     ['bolt', 'Sharp recall', 'Get three answers right in a row', state.combo, 3],
     ['cards', 'Dictionary builder', 'Master five flashcards', state.phrases.length, 5],
     ['fire', 'Three-day habit', 'Practice three days in a row', state.longest, 3],
