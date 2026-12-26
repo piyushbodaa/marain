@@ -100,7 +100,7 @@ npm run build:web     # Build static output in apps/marain-web/dist
 
 For curriculum edits, change the unit project and chapter activity in `packages/curriculum/src/modules`. Match each chapter ID to an interactive exercise in `apps/marain-web/js/labs`. Run `npm run build:curriculum`, `npm run sync:curriculum`, `npm run test:curriculum` and `npm run test:web` from the repository root.
 
-The build reads `packages/curriculum/dist/curriculum.json` and generates an offline cache version from the deployed files. Close all tabs to activate a newly installed version. Vercel deploys `main` from `apps/marain-web` with access to files outside the root directory. Legacy `/marain` and `/marain/privacy` links still redirect to `/` and `/privacy`.
+The build reads `packages/curriculum/dist/curriculum.json` and generates an offline cache version from the deployed files. Close all tabs to activate a newly installed version. Every merge to `main` that changes the site is deployed to Firebase Hosting by `.github/workflows/deploy.yml`. Legacy `/marain` and `/marain/privacy` links still redirect to `/` and `/privacy`.
 
 ---
 

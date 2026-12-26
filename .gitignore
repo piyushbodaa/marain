@@ -33,3 +33,4 @@ apps/android/.idea/
 .vercel/
 .DS_Store
 *.log
+.firebase/

@@ -4,7 +4,7 @@ import { readFileSync, existsSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { videoRange } from './js/range.js'
 
-const config = JSON.parse(readFileSync('vercel.json'))
+const config = JSON.parse(readFileSync('firebase.json')).hosting
 const types = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript',
   '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2',
@@ -18,10 +18,10 @@ createServer((req, res) => {
     return res.writeHead(405).end()
   }
   const path = new URL(req.url, 'http://localhost').pathname
-  const route = config.redirects.find(r => !r.has && r.source === path)
-  if (route) return res.writeHead(route.statusCode, { Location: route.destination }).end()
-  for (const { key, value } of config.headers[0].headers) {
-    if (key === 'Strict-Transport-Security') continue
+  const route = config.redirects.find(r => r.source === path)
+  if (route) return res.writeHead(route.type, { Location: route.destination }).end()
+  for (const { key, value } of config.headers.filter(h => h.source === '**').flatMap(h => h.headers)) {
+    if (key === 'Strict-Transport-Security' || key === 'Cache-Control') continue
     res.setHeader(key, value.replace('; upgrade-insecure-requests', ''))
   }
   let target = path === '/' ? '/index.html' : path
